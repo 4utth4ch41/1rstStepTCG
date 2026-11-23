@@ -30,22 +30,32 @@ public class AuthController {
     private final Accounts accounts;
     private final PasswordEncoder encoder;
 
-    AuthController(Accounts accounts, PasswordEncoder encoder) {
-        this.accounts = accounts;
-        this.encoder = encoder;
-    }
-
-    record Registration(@NotBlank
-            @Email
-            @Size(max = 254) String email,
-            @NotBlank
-            @Size(max = 80) String displayName, @NotNull
-            @Size(min = 8, max = 20) String password) {
+    record Registration(
+            @NotBlank(message = "กรุณาระบุอีเมล")
+            @Email(message = "รูปแบบอีเมลไม่ถูกต้อง")
+            @Size(max = 254, message = "อีเมลต้องไม่เกิน 254 ตัวอักษร")
+            String email,
+            @NotBlank(message = "กรุณาระบุชื่อผู้ใช้")
+            @Size(max = 80, message = "ชื่อผู้ใช้ต้องไม่เกิน 80 ตัวอักษร")
+            String displayName,
+            @NotNull(message = "กรุณาระบุรหัสผ่าน")
+            @Size(
+                    min = 8,
+                    max = 20,
+                    message = "รหัสผ่านต้องมีความยาว 8–20 ตัวอักษร"
+            )
+            String password
+            ) {
 
         @Override
         public String toString() {
             return "Registration[redacted]";
         }
+    }
+
+    AuthController(Accounts accounts, PasswordEncoder encoder) {
+        this.accounts = accounts;
+        this.encoder = encoder;
     }
 
     record Profile(String email, String displayName, String role) {}

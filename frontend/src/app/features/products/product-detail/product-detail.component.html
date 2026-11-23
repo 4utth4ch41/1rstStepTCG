@@ -1,0 +1,37 @@
+<a class="back-to-shop" routerLink="/shop">← กลับไปหน้าร้าน</a>
+
+@if (loading()) {
+  <div class="detail-state" role="status" aria-live="polite">กำลังโหลดรายละเอียดสินค้า…</div>
+} @else if (notFound()) {
+  <section class="detail-state" aria-labelledby="not-found-title">
+    <span class="eyebrow green">404</span>
+    <h1 id="not-found-title">ไม่พบสินค้า</h1>
+    <p class="muted">สินค้านี้อาจไม่มีอยู่หรือปิดการขายแล้ว</p>
+    <a class="guest-button" routerLink="/shop">เลือกดูสินค้าอื่น</a>
+  </section>
+} @else if (error()) {
+  <section class="detail-state">
+    <p class="notice error" role="alert">{{ error() }}</p>
+    <button type="button" class="guest-button" (click)="retry()">ลองใหม่</button>
+  </section>
+} @else if (product(); as item) {
+  <article class="product-detail">
+    <div class="gallery-panel">
+      <app-product-gallery [images]="item.imageUrls" [productName]="item.name" />
+    </div>
+    <div class="product-info">
+      <span class="eyebrow green">CARDFIGHT!! VANGUARD</span>
+      <h1>{{ item.name }}</h1>
+      <p class="price">{{ item.price | number:'1.2-2' }} <span>บาท</span></p>
+      <p class="stock" [class.sold-out]="item.stock <= 0">
+        {{ item.stock > 0 ? 'คงเหลือ ' + item.stock + ' ชิ้น' : 'สินค้าหมด' }}
+      </p>
+      <h2>รายละเอียดสินค้า</h2>
+      <p class="description">{{ item.description || 'ยังไม่มีรายละเอียดสินค้า' }}</p>
+      <button class="primary cart-button" type="button" disabled aria-describedby="cart-note">
+        {{ item.stock > 0 ? 'เพิ่มลงตะกร้า' : 'สินค้าหมด' }}
+      </button>
+      <p id="cart-note" class="muted">ระบบตะกร้ายังไม่เปิดใช้งาน</p>
+    </div>
+  </article>
+}

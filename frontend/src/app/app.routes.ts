@@ -16,6 +16,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/shop/shop.component').then(m => m.ShopComponent),
       },
       {
+        path: 'products/:id',
+        loadComponent: () => import('./features/products/product-detail/product-detail.component').then(m => m.ProductDetailComponent),
+      },
+      {
         path: 'admin',
         canActivate: [authGuard],
         data: { role: 'ADMIN' },

@@ -1,0 +1,4 @@
+.product-card { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.product-card:hover, .product-card:focus-within { border-color: #779781; box-shadow: 0 4px 18px #173e3010; }
+.product-card h2 a:hover, .detail-link:hover { text-decoration: underline; }
+.detail-link { color: #375d47; font-size: 13px; font-weight: 600; }

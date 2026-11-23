@@ -14,3 +14,11 @@ export interface CreateProductInput {
   price: string;
   stock: number;
 }
+
+export interface ProductPage {
+  content: Product[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+}

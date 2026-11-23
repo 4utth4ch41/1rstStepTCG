@@ -3,6 +3,10 @@ package com.firststep.tcg.product;
 import java.math.BigDecimal;
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,6 +80,7 @@ public class ProductService {
 
         return productRepository.save(product);
     }
+
     @Transactional
     public Product createProductWithImages(CreateProductRequest request, List<String> imageUrls) {
         if (request.stock() == null) {
@@ -85,4 +90,52 @@ public class ProductService {
         product.addImages(imageUrls);
         return product;
     }
+
+    public Page<Product> searchAvailableProducts(
+            String keyword,
+            int page,
+            int size
+    ) {
+        // ป้องกันการระบุเลขหน้าติดลบ
+        if (page < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "เลขหน้าต้องไม่ติดลบ"
+            );
+        }
+
+        // จำกัดจำนวนสินค้าต่อหน้า
+        if (size < 1 || size > 100) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "จำนวนสินค้าต่อหน้าต้องอยู่ระหว่าง 1 ถึง 100"
+            );
+        }
+
+        // กำหนดการเรียงลำดับให้ผลลัพธ์คงที่
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "id")
+        );
+
+        // จัดการกรณีไม่ได้ส่งคำค้นหา
+        String search = keyword == null ? "" : keyword.strip();
+
+        return productRepository
+                .findByActiveTrueAndNameContainingIgnoreCase(
+                        search,
+                        pageable
+                );
+    }
+
+    public Product getAvailableProductById(Long id) {
+
+        return productRepository.findByIdAndActiveTrue(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "ไม่พบสินค้าที่ต้องการ"
+                ));
+    }
+
 }
