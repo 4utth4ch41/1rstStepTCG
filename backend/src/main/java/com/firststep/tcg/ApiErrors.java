@@ -9,6 +9,13 @@ import org.springframework.web.server.ResponseStatusException;
 @RestControllerAdvice
 public class ApiErrors {
 
+    @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class})
+    ResponseEntity<?> malformed(Exception ex) {
+        return ResponseEntity.badRequest().body(Map.of("message", "รูปแบบข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง"));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<?> invalid(MethodArgumentNotValidException ex) {
 

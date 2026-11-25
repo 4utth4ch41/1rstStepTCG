@@ -1,0 +1,78 @@
+<dialog #modal aria-labelledby="management-title" aria-describedby="management-help" (cancel)="cancel($event)">
+  <header class="modal-header">
+    <div>
+      <span class="eyebrow">PRODUCT MANAGEMENT</span>
+      <h2 id="management-title">{{ mode === 'edit' ? 'แก้ไขข้อมูลสินค้า' : 'จัดการรูปสินค้า' }}</h2>
+      <p id="management-help">รหัสสินค้า {{ product?.id || '…' }} · {{ mode === 'edit' ? 'แก้ไขข้อมูลโดยไม่เปลี่ยนรูปหรือสถานะขาย' : 'เพิ่มและลบรูปมีผลทันทีเมื่อดำเนินการสำเร็จ' }}</p>
+    </div>
+    <button type="button" class="close-button" aria-label="ปิดหน้าต่างจัดการสินค้า" [disabled]="saving || selecting" (click)="requestClose()">×</button>
+  </header>
+  @if (loading) {
+    <p class="modal-message" role="status">กำลังโหลดข้อมูลสินค้า…</p>
+  }
+  @if (error) { <p class="notice error modal-message" role="alert">{{ error }}</p> }
+  @if (success) { <p class="notice success modal-message" role="status">{{ success }}</p> }
+  @if (!loading && !product) {
+    <div class="modal-content"><button type="button" class="cancel-button" (click)="load()">ลองโหลดใหม่</button></div>
+  }
+  @if (!loading && product; as item) {
+    @if (mode === 'edit') {
+      <form #editForm="ngForm" (ngSubmit)="save(editForm)">
+        <fieldset [disabled]="saving" [attr.aria-busy]="saving">
+          <div class="modal-content">
+            <label for="edit-product-name">ชื่อสินค้า *</label>
+            <input id="edit-product-name" name="name" [(ngModel)]="name" required maxlength="200" />
+            <label for="edit-product-description">รายละเอียดสินค้า</label>
+            <textarea id="edit-product-description" name="description" [(ngModel)]="description" maxlength="5000" rows="4"></textarea>
+            <p class="help">เว้นว่างเพื่อล้างรายละเอียดสินค้า</p>
+            <div class="number-fields">
+              <div>
+                <label for="edit-product-price">ราคา (บาท) *</label>
+                <input id="edit-product-price" name="price" [(ngModel)]="price" type="text" inputmode="decimal" required pattern="[0-9]+([.][0-9]{1,2})?" aria-describedby="edit-price-help" />
+                <p id="edit-price-help" class="help">0–9,999,999,999.99 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง</p>
+              </div>
+              <div>
+                <label for="edit-product-stock">จำนวนคงเหลือ *</label>
+                <input id="edit-product-stock" name="stock" [(ngModel)]="stock" type="number" required min="0" max="2147483647" step="1" />
+              </div>
+            </div>
+          </div>
+          <footer class="modal-footer">
+            <button type="button" class="cancel-button" (click)="requestClose()">ปิด</button>
+            <button type="submit" class="save-button" [disabled]="saving || editForm.invalid">{{ saving ? 'กำลังบันทึก…' : 'บันทึกการแก้ไข' }}</button>
+          </footer>
+        </fieldset>
+      </form>
+    } @else {
+      <div class="modal-content image-manager" [attr.aria-busy]="saving || selecting">
+        <app-product-gallery [images]="item.imageUrls" [productName]="item.name" />
+        <p class="help">รูปที่บันทึกแล้ว {{ item.imageUrls.length }}/5 รูป · คลิกรูปย่อยเพื่อดูภาพ</p>
+        <div class="existing-images">
+          @for (url of item.imageUrls; track url; let index = $index) {
+            <div class="existing-image">
+              <img [src]="url" [alt]="item.name + ' รูปที่ ' + (index + 1)" />
+              <button type="button" class="cancel-button" [disabled]="saving || selecting" [attr.aria-label]="'ลบรูปที่ ' + (index + 1)" (click)="deleteImage(url)">ลบรูป {{ index + 1 }}</button>
+            </div>
+          }
+        </div>
+        <label for="manage-product-images">เพิ่มรูปสินค้า</label>
+        <input id="manage-product-images" type="file" accept="image/jpeg,image/png" multiple [disabled]="saving || selecting || item.imageUrls.length + images.length >= 5" (change)="selectImages($event)" aria-describedby="manage-image-help" />
+        <p id="manage-image-help" class="help">JPEG/PNG รูปละไม่เกิน 5 MB และ 20 ล้านพิกเซล · รวมรูปเดิมและรูปใหม่สูงสุด 5 รูป</p>
+        @if (selecting) { <p role="status">กำลังตรวจสอบรูป…</p> }
+        <div class="image-previews">
+          @for (image of images; track image.preview; let index = $index) {
+            <div class="preview-card">
+              <img [src]="image.preview" [alt]="'รูปใหม่ ' + (index + 1)" />
+              <span class="filename">{{ image.file.name }}</span>
+              <button type="button" class="remove-image" [disabled]="saving || selecting" [attr.aria-label]="'ยกเลิกรูปใหม่ที่ ' + (index + 1)" (click)="removePreview(index)">×</button>
+            </div>
+          }
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <button type="button" class="cancel-button" [disabled]="saving || selecting" (click)="requestClose()">ปิด</button>
+        <button type="button" class="save-button" [disabled]="saving || selecting || !images.length" (click)="upload()">{{ saving ? 'กำลังดำเนินการ…' : 'อัปโหลดรูปใหม่ (' + images.length + ')' }}</button>
+      </footer>
+    }
+  }
+</dialog>

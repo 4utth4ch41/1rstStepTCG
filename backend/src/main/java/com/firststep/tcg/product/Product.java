@@ -49,6 +49,30 @@ public class Product {
 
     void addImages(List<String> urls) { imageUrls.addAll(urls); }
 
+    void updateDetails(String name, String description, BigDecimal price, int stock) {
+        this.name = name.strip();
+        this.description = description;
+        this.price = price;
+        this.stock = stock;
+    }
+
+    void changeStatus(boolean active) { this.active = active; }
+
+    boolean removeImage(String url) { return imageUrls.remove(url); }
+
+    public void deductStock(int quantity) {
+        if (quantity <= 0 || quantity > stock) throw new IllegalArgumentException("จำนวนสินค้าไม่ถูกต้องหรือสต็อกไม่เพียงพอ");
+        stock -= quantity;
+    }
+
+    public void restoreStock(int quantity) {
+        if (quantity <= 0 || (long) stock + quantity > Integer.MAX_VALUE) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "คืนสต็อกไม่ได้ จำนวนคงเหลือจะเกินขอบเขตที่รองรับ");
+        }
+        stock += quantity;
+    }
+
     protected Product() {
     }
 

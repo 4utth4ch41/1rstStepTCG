@@ -9,6 +9,8 @@ public class Account {
  @Column(nullable=false) String passwordHash;
  @Column(nullable=false) String role;
  protected Account() {}
+ public Long getId() { return id; }
+ public String getRole() { return role; }
  Account(String email, String displayName, String passwordHash, String role) {
   this.email=email; this.displayName=displayName; this.passwordHash=passwordHash; this.role=role;
  }

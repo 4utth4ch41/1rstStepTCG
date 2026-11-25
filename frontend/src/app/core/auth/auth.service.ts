@@ -29,9 +29,17 @@ export class Auth {
     body?: BodyInit,
     contentType?: string,
   ): Promise<T> {
+    return this.mutate<T>("POST", path, body, contentType);
+  }
+  async mutate<T = unknown>(
+    method: "POST" | "PUT" | "PATCH" | "DELETE",
+    path: string,
+    body?: BodyInit,
+    contentType?: string,
+  ): Promise<T> {
     const csrf = await this.request<{ token: string }>("/auth/csrf");
     return this.request<T>(path, {
-      method: "POST",
+      method,
       body,
       headers: {
         "X-CSRF-TOKEN": csrf.token,

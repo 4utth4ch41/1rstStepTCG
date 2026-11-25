@@ -5,6 +5,7 @@ import type {
   Product,
   ProductPage,
   CreateProductInput,
+  UpdateProductInput,
 } from './product.model';
 
 export class ProductDetailError extends Error {
@@ -50,6 +51,31 @@ export class ProductService {
 
   getAdminProducts(): Promise<Product[]> {
     return this.auth.request<Product[]>('/admin/products');
+  }
+
+  getAdminProductById(id: number): Promise<Product> {
+    return this.auth.request<Product>(`/admin/products/${id}`);
+  }
+
+  updateProduct(id: number, input: UpdateProductInput): Promise<Product> {
+    return this.auth.mutate<Product>('PUT', `/admin/products/${id}`, JSON.stringify(input), 'application/json');
+  }
+
+  updateProductStatus(id: number, active: boolean): Promise<Product> {
+    return this.auth.mutate<Product>('PATCH', `/admin/products/${id}/status`, JSON.stringify({ active }), 'application/json');
+  }
+
+  addProductImages(id: number, images: File[]): Promise<Product> {
+    const body = new FormData();
+    images.forEach(image => body.append('images', image));
+    return this.auth.post<Product>(`/admin/products/${id}/images`, body);
+  }
+
+  removeProductImage(id: number, url: string): Promise<Product> {
+    // Only accept the local image URL contract, never arbitrary paths or remote URLs.
+    const match = /^\/api\/product-images\/([a-f0-9-]{36}\.(?:jpg|png))$/.exec(url);
+    if (!match) return Promise.reject(new Error('URL รูปสินค้าไม่ถูกต้อง'));
+    return this.auth.mutate<Product>('DELETE', `/admin/products/${id}/images/${encodeURIComponent(match[1])}`);
   }
 
   createProduct(input: CreateProductInput, images: File[] = []): Promise<Product> {

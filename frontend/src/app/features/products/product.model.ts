@@ -22,3 +22,10 @@ export interface ProductPage {
   number: number;
   size: number;
 }
+
+export interface UpdateProductInput {
+  name: string;
+  description: string | null;
+  price: number;
+  stock: number;
+}
