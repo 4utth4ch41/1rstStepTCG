@@ -2,7 +2,6 @@ package com.firststep.tcg;
 
 import java.util.Map;
 import org.springframework.http.*;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -16,13 +15,13 @@ public class ApiErrors {
         return ResponseEntity.badRequest().body(Map.of("message", "รูปแบบข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง"));
     }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    ResponseEntity<?> invalid(MethodArgumentNotValidException ex) {
+    @ExceptionHandler(org.springframework.validation.BindException.class)
+    ResponseEntity<?> invalid(org.springframework.validation.BindException ex) {
 
         String message = ex.getBindingResult()
                 .getFieldErrors()
                 .stream()
-                .map(error -> error.getDefaultMessage())
+                .map(error -> error.isBindingFailure() ? "รูปแบบข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง" : error.getDefaultMessage())
                 .filter(msg -> msg != null && !msg.isBlank())
                 .findFirst()
                 .orElse("ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง");

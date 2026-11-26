@@ -52,6 +52,12 @@ public class Order {
     public Instant getExpiresAt() { return expiresAt; }
     public Instant getStockRestoredAt() { return stockRestoredAt; }
     boolean isOverdue(Instant now) { return !now.isBefore(expiresAt); }
+    public void submitPayment(Instant submittedAt) {
+        if (status != OrderStatus.PENDING_PAYMENT || stockRestoredAt != null || isOverdue(submittedAt)) {
+            throw new OrderNotPayableException();
+        }
+        status = OrderStatus.PAYMENT_REVIEW;
+    }
     void close(OrderStatus status, Instant now) {
         if (this.status != OrderStatus.PENDING_PAYMENT || stockRestoredAt != null ||
                 (status != OrderStatus.CANCELLED && status != OrderStatus.EXPIRED)) {

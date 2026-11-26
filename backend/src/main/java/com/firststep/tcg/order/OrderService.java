@@ -88,17 +88,20 @@ public class OrderService {
     public OrderResponse detail(String principal, Long id) {
         return lifecycle.detail(principal, id);
     }
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public OrderPageResponse list(String principal, int page, int size) {
-        Account account = customer(principal, true);
+        Account account = customer(principal, false);
         if (page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "เลขหน้าต้องไม่ติดลบ และจำนวนต่อหน้าต้องอยู่ระหว่าง 1 ถึง 100");
         }
         var pageResult = orders.findByAccountId(account.getId(),
                 PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id")));
-        var now = clock.instant();
-        for (Order order : pageResult) lifecycle.refreshOwned(account.getId(), order.getId(), now);
-        return OrderPageResponse.from(pageResult, now);
+        // Do not retain product locks across multiple orders: that could invert
+        // checkout's global ascending product order. Each summary reconciles in
+        // its own proxied transaction and returns only immutable snapshot data.
+        var summaries = pageResult.getContent().stream()
+                .map(order -> lifecycle.summary(principal, order.getId())).toList();
+        return OrderPageResponse.from(pageResult, summaries, clock.instant());
     }
     private Account customer(String principal, boolean lock) {
         if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "กรุณาเข้าสู่ระบบ");

@@ -29,6 +29,9 @@ public class OrderLifecycleService {
     }
     public OrderResponse cancel(String principal, Long id) {
         Order order = owned(principal, id);
+        if (order.getStatus() == OrderStatus.PAYMENT_REVIEW) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "คำสั่งซื้ออยู่ระหว่างตรวจสอบการชำระเงิน ไม่สามารถยกเลิกได้");
+        }
         Instant now = clock.instant();
         if (!expireIfDue(order, now) && order.getStatus() == OrderStatus.PENDING_PAYMENT) recover(order, OrderStatus.CANCELLED, now);
         // Repeated cancellation is idempotent; an overdue cancellation returns EXPIRED.
@@ -36,10 +39,18 @@ public class OrderLifecycleService {
     }
     @Transactional(noRollbackFor = OrderNotPayableException.class)
     public OrderResponse requirePayable(String principal, Long id) {
+        return OrderResponse.from(lockPayable(principal, id), clock.instant());
+    }
+    /** Payment caller must join this transaction and retain the locks through its state transition. */
+    @Transactional(noRollbackFor = OrderNotPayableException.class)
+    public Order lockPayable(String principal, Long id) {
         Order order = owned(principal, id);
-        Instant now = clock.instant(); expireIfDue(order, now);
+        expireIfDue(order, clock.instant());
         if (order.getStatus() != OrderStatus.PENDING_PAYMENT) throw new OrderNotPayableException();
-        return OrderResponse.from(order, now);
+        return order;
+    }
+    public Order lockOwned(String principal, Long id) {
+        return owned(principal, id);
     }
     public boolean expire(Long id) {
         var owner = orders.findOwnerId(id);
@@ -48,12 +59,11 @@ public class OrderLifecycleService {
         Order order = orders.findForUpdate(id).orElseThrow(this::notFound);
         return expireIfDue(order, clock.instant());
     }
-    /** Caller already holds this account lock; account is locked again before the order lock. */
-    public void refreshOwned(Long accountId, Long id, Instant now) {
-        accounts.findForOrderUpdate(accountId).orElseThrow(this::notFound);
-        Order order = orders.findForUpdate(id).orElseThrow(this::notFound);
-        if (!order.ownerId().equals(accountId)) throw notFound();
-        expireIfDue(order, now);
+    public OrderPageResponse.Summary summary(String principal, Long id) {
+        Order order = owned(principal, id);
+        expireIfDue(order, clock.instant());
+        return new OrderPageResponse.Summary(order.getId(), order.getStatus(), order.getCreatedAt(),
+                order.getExpiresAt(), order.getTotalQuantity(), order.getTotalPrice());
     }
     private Order owned(String principal, Long id) {
         if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "กรุณาเข้าสู่ระบบ");

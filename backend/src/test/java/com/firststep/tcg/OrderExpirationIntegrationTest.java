@@ -218,4 +218,40 @@ class OrderExpirationIntegrationTest {
         mvc.perform(post("/api/customer/orders/999999/cancel").with(user(A).roles("CUSTOMER")).with(csrf())).andExpect(status().isNotFound());
         assertThat(stock()).isEqualTo(8); assertThat(orderStatus(id)).isEqualTo(OrderStatus.PENDING_PAYMENT);
     }
+
+    @Test void paginatedRecoveryCommitsEachOrderSeparately() {
+        Long first = checkout();
+        Long secondProduct = products.saveAndFlush(new Product("Page second", null, BigDecimal.TEN, 10)).getId();
+        cart.add(A, secondProduct, 1);
+        Long second = service.checkout(A, request("page-second")).order().id();
+        clock.set(BASE.plusSeconds(600));
+        assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            assertThat(service.list(A, 0, 12).content()).allSatisfy(order -> assertThat(order.status()).isEqualTo(OrderStatus.EXPIRED));
+            throw new IllegalStateException("caller transaction fails after listing");
+        })).isInstanceOf(IllegalStateException.class);
+        // List reconciliation is independent of the caller, so its product locks
+        // and state changes do not survive beyond each individual order transaction.
+        assertThat(orderStatus(first)).isEqualTo(OrderStatus.EXPIRED);
+        assertThat(orderStatus(second)).isEqualTo(OrderStatus.EXPIRED);
+        assertThat(stock()).isEqualTo(10);
+        assertThat(products.findById(secondProduct).orElseThrow().getStock()).isEqualTo(10);
+    }
+
+    @Test void paginatedRecoveryAndCheckoutUseIndependentOrderTransactions() throws Exception {
+        cart.add(A, productId, 1); service.checkout(A, request("page-first"));
+        Long second = products.saveAndFlush(new Product("Page second", null, BigDecimal.TEN, 10)).getId();
+        cart.add(A, second, 1); service.checkout(A, request("page-second"));
+        cart.add(B, productId, 3); cart.add(B, second, 3);
+        clock.set(BASE.plusSeconds(600));
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            var list = executor.submit(() -> { start.await(); return service.list(A, 0, 12); });
+            var buy = executor.submit(() -> { start.await(); return service.checkout(B, request("page-competing")); });
+            start.countDown();
+            assertThat(list.get(15, TimeUnit.SECONDS).content()).allSatisfy(order -> assertThat(order.status()).isEqualTo(OrderStatus.EXPIRED));
+            assertThat(buy.get(15, TimeUnit.SECONDS).created()).isTrue();
+        }
+        assertThat(stock()).isEqualTo(7);
+        assertThat(products.findById(second).orElseThrow().getStock()).isEqualTo(7);
+    }
 }
