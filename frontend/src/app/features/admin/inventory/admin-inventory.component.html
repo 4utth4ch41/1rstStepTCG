@@ -1,0 +1,100 @@
+
+<section class="inventory-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">INVENTORY MANAGEMENT</span>
+      <h2>คลังสินค้า</h2>
+      <p class="muted">
+        ตรวจสอบจำนวนสินค้าคงเหลือและสินค้าที่ต้องเติมสต็อก
+      </p>
+    </div>
+
+    <button type="button" class="refresh-button"
+      (click)="loadInventory()" [disabled]="loading">
+      รีเฟรชข้อมูล
+    </button>
+  </header>
+
+  @if (loading) {
+    <p class="muted" role="status">กำลังโหลดข้อมูลคลังสินค้า…</p>
+  } @else if (error) {
+    <div class="error-box" role="alert">
+      {{ error }}
+      <button type="button" (click)="loadInventory()">
+        ลองอีกครั้ง
+      </button>
+    </div>
+  } @else {
+    <div class="summary-grid">
+      <article>
+        <span>สินค้าทั้งหมด</span>
+        <strong>{{ products.length }}</strong>
+        <small>รายการ</small>
+      </article>
+
+      <article>
+        <span>สินค้าสต็อกต่ำ</span>
+        <strong>{{ lowStockCount }}</strong>
+        <small>คงเหลือ 1–{{ lowStockThreshold }} ชิ้น</small>
+      </article>
+
+      <article>
+        <span>สินค้าหมด</span>
+        <strong>{{ outOfStockCount }}</strong>
+        <small>คงเหลือ 0 ชิ้น</small>
+      </article>
+    </div>
+
+    <div class="inventory-toolbar">
+      <input type="search"
+        aria-label="ค้นหาสินค้า"
+        placeholder="ค้นหาชื่อหรือรหัสสินค้า..."
+        [value]="searchTerm"
+        (input)="searchTerm = $any($event.target).value"
+      />
+      <a routerLink="/admin/products">
+        ไปหน้าจัดการสินค้า →
+      </a>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>สินค้า</th>
+            <th>รหัส</th>
+            <th>คงเหลือ</th>
+            <th>สถานะสต็อก</th>
+            <th>การขาย</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (product of filteredProducts; track product.id) {
+            <tr>
+              <td>{{ product.name }}</td>
+              <td>#{{ product.id }}</td>
+              <td>{{ product.stock }} ชิ้น</td>
+              <td>
+                <span class="stock-badge"
+                  [class.low]="product.stock > 0 &&
+                    product.stock <= lowStockThreshold"
+                  [class.out]="product.stock === 0">
+                  {{ stockStatus(product.stock) }}
+                </span>
+              </td>
+              <td>
+                {{ product.active ? 'เปิดขาย' : 'ปิดขาย' }}
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="empty-state">
+                ไม่พบสินค้าที่ค้นหา
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

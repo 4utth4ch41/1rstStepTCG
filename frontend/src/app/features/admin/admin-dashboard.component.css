@@ -1,8 +1,0 @@
-.product-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.product-actions button { border: 1px solid #cdd7ca; background: #fff; color: #375d47; padding: 10px 12px; border-radius: 7px; font-size: 12px; }
-.product-actions button:hover { background: #edf2e9; }
-.product-actions button:disabled { cursor: not-allowed; }
-.tiles .product-status { display: inline-block; background: #e5f2e7; color: #27623c; padding: 5px 10px; border-radius: 6px; }
-.tiles .product-status.inactive { background: #f1eee4; color: #7c652f; }
-.tiles article { min-width: 0; overflow-wrap: anywhere; }
-@media (max-width: 480px) { .product-actions { flex-direction: column; } .product-actions button { width: 100%; } }

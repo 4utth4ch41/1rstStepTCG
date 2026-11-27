@@ -1,16 +1,18 @@
-import { ChangeDetectorRef, Component, inject } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ChangeDetectorRef, Component, inject } from "@angular/core";
+import { FormsModule } from "@angular/forms";
+import { Router, RouterLink } from "@angular/router";
+import { ThemeService } from "../../../core/theme/theme.service";
 
-import { Auth } from '../../../core/auth/auth.service';
+import { Auth } from "../../../core/auth/auth.service";
 
 @Component({
-  selector: 'app-login',
+  selector: "app-login",
   standalone: true,
   imports: [FormsModule, RouterLink],
-  templateUrl: './login.component.html',
+  templateUrl: "./login.component.html",
 })
 export class LoginComponent {
+  private readonly themeService = inject(ThemeService);
   auth = inject(Auth);
   router = inject(Router);
   cdr = inject(ChangeDetectorRef);

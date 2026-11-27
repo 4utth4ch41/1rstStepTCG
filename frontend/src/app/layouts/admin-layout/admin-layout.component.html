@@ -1,0 +1,53 @@
+<div class="admin-shell">
+  <aside class="admin-sidebar">
+    <div class="admin-brand">
+      <div class="brand-mark">1S</div>
+      <div>
+        <strong>1srtStepTCG</strong>
+        <span>ADMIN CENTER</span>
+      </div>
+    </div>
+
+    <nav aria-label="เมนูผู้ดูแลระบบ">
+      @for (item of menuItems; track item.path) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+        >
+          {{ item.label }}
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-footer">
+      <a routerLink="/shop">← กลับหน้าร้าน</a>
+    </div>
+  </aside>
+
+  <div class="admin-main">
+    <header class="admin-topbar">
+      <div>
+        <span class="eyebrow">STORE MANAGEMENT</span>
+        <h1>ระบบจัดการร้านค้า</h1>
+      </div>
+
+      <button
+        type="button"
+        class="theme-button"
+        (click)="toggleTheme()"
+        [attr.aria-label]="
+          themeService.theme() === 'dark'
+            ? 'เปลี่ยนเป็นโหมดสว่าง'
+            : 'เปลี่ยนเป็นโหมดมืด'
+        "
+      >
+        {{ themeService.theme() === "dark" ? "☀ โหมดสว่าง" : "☾ โหมดมืด" }}
+      </button>
+    </header>
+
+    <main class="admin-content">
+      <router-outlet />
+    </main>
+  </div>
+</div>

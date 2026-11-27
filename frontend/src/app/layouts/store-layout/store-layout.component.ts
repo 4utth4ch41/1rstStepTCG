@@ -1,15 +1,20 @@
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
-import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { Auth } from '../../core/auth/auth.service';
+import { StoreHeaderComponent } from './store-header.component';
+import { StoreFooterComponent } from './store-footer.component';
 
 @Component({
   selector: 'app-store-layout',
   standalone: true,
-  imports: [RouterLink, RouterOutlet],
+  imports: [RouterOutlet, StoreHeaderComponent, StoreFooterComponent],
   templateUrl: './store-layout.component.html',
 })
 export class StoreLayoutComponent {
   auth = inject(Auth);
+  readonly keyword = toSignal(inject(ActivatedRoute).queryParamMap.pipe(map(params => params.get('keyword') || '')), { initialValue: '' });
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   error = '';

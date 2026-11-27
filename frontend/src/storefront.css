@@ -1,0 +1,40 @@
+/* Storefront tokens are scoped: the existing login screen keeps its own design. */
+.workspace.storefront-shell {
+  --store-bg: #faf8f8;
+  --store-surface: #ffffff;
+  --store-soft: #f5eeee;
+  --store-text: #262127;
+  --store-muted: #72646d;
+  --store-border: #e9dfe3;
+  --store-accent: #bd1836;
+  --store-action: #bd1836;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  color: var(--store-text);
+  background: var(--store-bg);
+}
+:root[data-theme='dark'] .workspace.storefront-shell {
+  --store-bg: #151318;
+  --store-surface: #211d25;
+  --store-soft: #2b232d;
+  --store-text: #f5edf1;
+  --store-muted: #c0aeb9;
+  --store-border: #44333f;
+  --store-accent: #ff718a;
+  color-scheme: dark;
+}
+.workspace.storefront-shell header.store-header { display: block; padding: 0; }
+.workspace.storefront-shell main { width: 100%; max-width: 1280px; margin: 38px auto 60px; padding: 0 28px; min-height: 60vh; flex: 1; }
+.storefront-shell .muted, .storefront-shell .tiles p { color: var(--store-muted); }
+.storefront-shell .green { color: var(--store-accent); }
+.storefront-shell .tiles article { background: var(--store-surface); border-color: var(--store-border); }
+.storefront-shell .empty { border-color: var(--store-border); }
+.storefront-shell .empty p { color: var(--store-muted); }
+.storefront-shell :is(a, button, input):focus-visible { outline-color: var(--store-accent); }
+.storefront-shell input { accent-color: var(--store-accent); }
+.storefront-shell input::placeholder { color: var(--store-muted); }
+.storefront-shell .store-banner .hero-cta { background: #fff; color: #9f1230; }
+@media (max-width: 600px) {
+  .workspace.storefront-shell main { margin: 28px auto 40px; padding: 0 20px; }
+}

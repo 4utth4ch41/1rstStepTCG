@@ -1,37 +1,104 @@
-import type { Routes } from '@angular/router';
-import { authGuard } from './core/auth/auth.guard';
+import type { Routes } from "@angular/router";
+import { authGuard } from "./core/auth/auth.guard";
 
 export const routes: Routes = [
+  // Authentication
   {
-    path: 'login',
-    loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent),
+    path: "login",
+    loadComponent: () =>
+      import("./features/auth/login/login.component").then(
+        (m) => m.LoginComponent,
+      ),
   },
+
+  // Storefront / Customer
   {
-    path: '',
-    loadComponent: () => import('./layouts/store-layout/store-layout.component').then(m => m.StoreLayoutComponent),
+    path: "",
+    loadComponent: () =>
+      import("./layouts/store-layout/store-layout.component").then(
+        (m) => m.StoreLayoutComponent,
+      ),
+
     children: [
-      { path: '', redirectTo: 'login', pathMatch: 'full' },
+      { path: "", redirectTo: "login", pathMatch: "full" },
+
       {
-        path: 'shop',
-        loadComponent: () => import('./features/shop/shop.component').then(m => m.ShopComponent),
+        path: "shop",
+        loadComponent: () =>
+          import("./features/shop/shop.component").then((m) => m.ShopComponent),
       },
+
       {
-        path: 'products/:id',
-        loadComponent: () => import('./features/products/product-detail/product-detail.component').then(m => m.ProductDetailComponent),
+        path: "products/:id",
+        loadComponent: () =>
+          import("./features/products/product-detail/product-detail.component").then(
+            (m) => m.ProductDetailComponent,
+          ),
       },
+
       {
-        path: 'admin',
+        path: "dashboard",
         canActivate: [authGuard],
-        data: { role: 'ADMIN' },
-        loadComponent: () => import('./features/admin/admin-dashboard.component').then(m => m.AdminDashboardComponent),
-      },
-      {
-        path: 'dashboard',
-        canActivate: [authGuard],
-        data: { role: 'CUSTOMER' },
-        loadComponent: () => import('./features/customer/customer-dashboard.component').then(m => m.CustomerDashboardComponent),
+        data: { role: "CUSTOMER" },
+        loadComponent: () =>
+          import("./features/customer/customer-dashboard.component").then(
+            (m) => m.CustomerDashboardComponent,
+          ),
       },
     ],
   },
-  { path: '**', redirectTo: 'login' },
+
+  // Admin Panel — separate from Storefront
+  {
+    path: "admin",
+    canActivate: [authGuard],
+    data: { role: "ADMIN" },
+
+    loadComponent: () =>
+      import("./layouts/admin-layout/admin-layout.component").then(
+        (m) => m.AdminLayoutComponent,
+      ),
+
+    children: [
+      {
+        path: "",
+        pathMatch: "full",
+        redirectTo: "dashboard",
+      },
+
+      {
+        path: "dashboard",
+        loadComponent: () =>
+          import("./features/admin/dashboard/admin-dashboard.component").then(
+            (m) => m.AdminDashboardComponent,
+          ),
+      },
+
+      {
+        path: "products",
+        loadComponent: () =>
+          import("./features/admin/products/admin-products.component").then(
+            (m) => m.AdminProductsComponent,
+          ),
+      },
+
+      {
+        path: "inventory",
+        loadComponent: () =>
+          import("./features/admin/inventory/admin-inventory.component").then(
+            (m) => m.AdminInventoryComponent,
+          ),
+      },
+
+      {
+        path: "orders",
+        loadComponent: () =>
+          import("./features/admin/orders/admin-orders.component").then(
+            (m) => m.AdminOrdersComponent,
+          ),
+      },
+    ],
+  },
+
+  { path: "**", redirectTo: "login" },
 ];

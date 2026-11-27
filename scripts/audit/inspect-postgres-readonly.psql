@@ -1,0 +1,198 @@
+-- A.2.1 REVIEW ARTIFACT. Invoke only through its wrapper after separate approval.
+-- Reads catalogs / information_schema and Flyway history only. No business rows.
+\set ON_ERROR_STOP on
+\pset pager off
+\pset null '<NULL>'
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+
+-- Identity before any schema enumeration. Never fall back to another database.
+SELECT pg_catalog.current_database() = :'expected_database'
+   AND current_user = :'expected_role'
+   AND session_user = :'expected_role'
+   AND pg_catalog.current_setting('transaction_read_only') = 'on'
+   AS approved_identity \gset
+\if :approved_identity
+\else
+  \echo 'REFUSED: actual database/role/read-only state does not match approval.'
+  ROLLBACK;
+  \quit
+\endif
+
+-- Fail-closed privilege screen, independent of the read-only transaction.
+-- Direct SELECT grants only: role memberships, owner powers, temporary-object
+-- creation and executable user routines are intentionally refused.
+WITH violations AS (
+  SELECT 'privileged role attribute' AS reason
+  FROM pg_catalog.pg_roles
+  WHERE rolname = current_user
+    AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls)
+  UNION ALL
+  SELECT 'role membership / SET ROLE path'
+  FROM pg_catalog.pg_roles r
+  WHERE r.rolname <> current_user
+    AND pg_catalog.pg_has_role(current_user, r.oid, 'MEMBER')
+  UNION ALL
+  SELECT 'database owner or CREATE/TEMP privilege'
+  FROM pg_catalog.pg_database d
+  WHERE d.datname = pg_catalog.current_database()
+    AND (d.datdba = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+      OR pg_catalog.has_database_privilege(current_user, d.oid, 'CREATE')
+      OR pg_catalog.has_database_privilege(current_user, d.oid, 'TEMP'))
+  UNION ALL
+  SELECT 'schema owner or CREATE privilege'
+  FROM pg_catalog.pg_namespace n
+  WHERE n.nspowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+     OR pg_catalog.has_schema_privilege(current_user, n.oid, 'CREATE')
+  UNION ALL
+  SELECT 'relation owner or table write privilege'
+  FROM pg_catalog.pg_class c
+  WHERE c.relkind IN ('r','p','v','m','f')
+    AND (c.relowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+      OR pg_catalog.has_table_privilege(current_user, c.oid,
+         'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
+  UNION ALL
+  SELECT 'column INSERT/UPDATE/REFERENCES privilege'
+  FROM pg_catalog.pg_class c
+  WHERE c.relkind IN ('r','p','v','f')
+    AND pg_catalog.has_any_column_privilege(current_user, c.oid, 'INSERT,UPDATE,REFERENCES')
+  UNION ALL
+  SELECT 'sequence owner or USAGE/UPDATE privilege'
+  FROM pg_catalog.pg_class c
+  WHERE c.relkind = 'S'
+    AND (c.relowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+      OR pg_catalog.has_sequence_privilege(current_user, c.oid, 'USAGE,UPDATE'))
+  UNION ALL
+  SELECT 'user routine owner or EXECUTE privilege'
+  FROM pg_catalog.pg_proc p
+  JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+    AND (p.proowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+      OR pg_catalog.has_function_privilege(current_user, p.oid, 'EXECUTE'))
+  UNION ALL
+  SELECT 'tablespace owner or CREATE privilege'
+  FROM pg_catalog.pg_tablespace t
+  WHERE t.spcowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+     OR pg_catalog.has_tablespace_privilege(current_user, t.oid, 'CREATE')
+  UNION ALL
+  SELECT 'large object owner or UPDATE privilege'
+  FROM pg_catalog.pg_largeobject_metadata l
+  WHERE l.lomowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+     OR pg_catalog.has_largeobject_privilege(current_user, l.oid, 'UPDATE')
+  UNION ALL
+  SELECT 'user type ownership'
+  FROM pg_catalog.pg_type t
+  JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+  WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+    AND t.typowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+  UNION ALL
+  SELECT 'extension ownership'
+  FROM pg_catalog.pg_extension e
+  WHERE e.extowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+)
+SELECT NOT EXISTS (SELECT 1 FROM violations) AS role_is_readonly,
+       COALESCE((SELECT string_agg(DISTINCT reason, '; ') FROM violations), 'none') AS privilege_violations
+\gset
+\if :role_is_readonly
+\else
+  \echo 'REFUSED: role has privileges beyond this inspector policy:' :privilege_violations
+  ROLLBACK;
+  \quit
+\endif
+
+SELECT pg_catalog.current_database() AS verified_database,
+       current_user AS verified_role,
+       pg_catalog.current_setting('server_version') AS server_version,
+       pg_catalog.current_setting('transaction_read_only') AS transaction_read_only;
+
+-- Use pg_catalog as the authoritative inventory: information_schema can omit
+-- objects for which a restricted role has no access. Do not mistake that for absence.
+SELECT n.nspname AS schema_name, c.relname AS object_name, c.relkind
+FROM pg_catalog.pg_class c
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+  AND n.nspname !~ '^pg_(toast|temp)'
+  AND c.relkind IN ('r','p','v','m','f','S')
+ORDER BY 1,2;
+
+SELECT n.nspname AS schema_name, c.relname AS table_name,
+       a.attnum AS ordinal_position, a.attname AS column_name,
+       pg_catalog.format_type(a.atttypid, a.atttypmod) AS column_type,
+       a.attnotnull AS not_null, a.attidentity AS identity_kind,
+       a.attgenerated AS generated_kind,
+       pg_catalog.pg_get_expr(d.adbin, d.adrelid) AS default_or_generation_expression
+FROM pg_catalog.pg_attribute a
+JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+LEFT JOIN pg_catalog.pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+WHERE a.attnum > 0 AND NOT a.attisdropped
+  AND c.relkind IN ('r','p','v','m','f')
+  AND n.nspname NOT IN ('pg_catalog','information_schema')
+  AND n.nspname !~ '^pg_(toast|temp)'
+ORDER BY 1,2,3;
+
+SELECT n.nspname AS schema_name, c.relname AS table_name,
+       k.conname, k.contype, k.convalidated, k.condeferrable, k.condeferred,
+       pg_catalog.pg_get_constraintdef(k.oid) AS definition
+FROM pg_catalog.pg_constraint k
+JOIN pg_catalog.pg_class c ON c.oid = k.conrelid
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+  AND n.nspname !~ '^pg_(toast|temp)' AND k.contype IN ('p','f','u','c','x')
+ORDER BY 1,2,3;
+
+SELECT n.nspname AS schema_name, t.relname AS table_name,
+       i.relname AS index_name, x.indisunique, x.indisprimary,
+       x.indisvalid, x.indisready,
+       pg_catalog.pg_get_indexdef(x.indexrelid) AS definition
+FROM pg_catalog.pg_index x
+JOIN pg_catalog.pg_class t ON t.oid = x.indrelid
+JOIN pg_catalog.pg_class i ON i.oid = x.indexrelid
+JOIN pg_catalog.pg_namespace n ON n.oid = t.relnamespace
+WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+  AND n.nspname !~ '^pg_(toast|temp)'
+ORDER BY 1,2,3;
+
+-- No nextval/setval and no sequence values; configuration metadata only.
+SELECT n.nspname AS schema_name, c.relname AS sequence_name,
+       pg_catalog.format_type(s.seqtypid, NULL) AS sequence_type,
+       s.seqstart, s.seqincrement, s.seqmin, s.seqmax, s.seqcache, s.seqcycle
+FROM pg_catalog.pg_sequence s
+JOIN pg_catalog.pg_class c ON c.oid = s.seqrelid
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+  AND n.nspname !~ '^pg_(toast|temp)'
+ORDER BY 1,2;
+
+-- Discover all candidate history objects. Refuse nonstandard/multiple placement
+-- instead of incorrectly asserting Flyway has never been used.
+SELECT count(*) = 0 AS history_absent,
+       count(*) = 1 AND bool_and(n.nspname = 'public' AND c.relkind = 'r') AS supported_history
+FROM pg_catalog.pg_class c
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname = 'flyway_schema_history'
+  AND n.nspname NOT IN ('pg_catalog','information_schema')
+  AND n.nspname !~ '^pg_(toast|temp)'
+\gset
+\if :history_absent
+  \echo 'Flyway history: NOT FOUND under the conventional name; applied versions UNKNOWN. Custom history names remain possible.'
+\else
+  \if :supported_history
+    SELECT pg_catalog.has_table_privilege(current_user, 'public.flyway_schema_history', 'SELECT') AS can_read_history \gset
+    \if :can_read_history
+      SELECT installed_rank, version, description, type, script, checksum,
+             installed_on, execution_time, success
+      FROM public.flyway_schema_history
+      ORDER BY installed_rank;
+    \else
+      \echo 'REFUSED: SELECT on Flyway history is required; no privilege changes attempted.'
+      ROLLBACK;
+      \quit
+    \endif
+  \else
+    \echo 'REFUSED: multiple/nonstandard Flyway history objects; review metadata before proceeding.'
+    ROLLBACK;
+    \quit
+  \endif
+\endif
+ROLLBACK;
+\echo A2_INSPECTOR_COMPLETE

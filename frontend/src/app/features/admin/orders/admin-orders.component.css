@@ -1,0 +1,271 @@
+
+:host {
+  display: block;
+  color: var(--store-text);
+}
+
+.page-header,
+.detail-heading,
+.pagination,
+.page-actions,
+.total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.page-header {
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.page-header h2 {
+  margin: 8px 0;
+  font-size: 28px;
+  color: var(--store-text);
+}
+
+.muted,
+.field-label {
+  color: var(--store-muted);
+}
+
+.summary-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.summary-card > div,
+.detail-panel {
+  padding: 22px;
+  background: var(--store-surface);
+  border: 1px solid var(--store-border);
+  border-radius: 12px;
+}
+
+.summary-card > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.summary-card span,
+.summary-card small {
+  color: var(--store-muted);
+}
+
+.summary-card strong {
+  font-size: 28px;
+}
+
+.outline-button,
+.detail-button,
+.page-actions button,
+.notice button {
+  padding: 10px 14px;
+  border: 1px solid var(--store-border);
+  border-radius: 8px;
+  background: var(--store-surface);
+  color: var(--store-text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.detail-button {
+  color: var(--store-accent);
+}
+
+.outline-button:hover:not(:disabled),
+.detail-button:hover:not(:disabled),
+.page-actions button:hover:not(:disabled) {
+  border-color: var(--store-accent);
+  background: var(--store-soft);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  background: var(--store-surface);
+  border: 1px solid var(--store-border);
+  border-radius: 12px;
+}
+
+table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 16px;
+  border-bottom: 1px solid var(--store-border);
+  text-align: left;
+  font-size: 13px;
+}
+
+th {
+  background: var(--store-soft);
+  color: var(--store-muted);
+  font-size: 12px;
+}
+
+td {
+  color: var(--store-text);
+}
+
+tr:last-child td {
+  border-bottom: 0;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--store-soft);
+}
+
+.status-badge.pending {
+  color: var(--store-accent);
+}
+
+.status-badge.review {
+  color: #b45309;
+}
+
+.status-badge.cancelled,
+.status-badge.expired {
+  color: var(--store-muted);
+}
+
+.pagination {
+  margin-top: 20px;
+  flex-wrap: wrap;
+  color: var(--store-muted);
+  font-size: 13px;
+}
+
+.detail-panel {
+  margin-top: 30px;
+}
+
+.detail-heading {
+  margin-bottom: 22px;
+}
+
+.detail-heading h3,
+.detail-panel h4 {
+  margin: 0;
+  color: var(--store-text);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.detail-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.field-label {
+  font-size: 12px;
+}
+
+.address-box {
+  margin: 22px 0;
+  padding: 16px;
+  border-radius: 9px;
+  background: var(--store-soft);
+}
+
+.address-box p {
+  margin-bottom: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.order-items {
+  margin-top: 12px;
+}
+
+.order-item,
+.total-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--store-border);
+}
+
+.order-item strong {
+  overflow-wrap: anywhere;
+}
+
+.order-item p {
+  margin-bottom: 0;
+  font-size: 12px;
+}
+
+.total-row {
+  border-bottom: 0;
+  font-size: 16px;
+}
+
+.total-row strong {
+  color: var(--store-accent);
+}
+
+.notice {
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--store-border);
+  border-radius: 8px;
+}
+
+.notice.error {
+  background: var(--store-soft);
+  color: var(--store-accent);
+  border-color: var(--store-accent);
+}
+
+.notice button {
+  margin-left: 12px;
+}
+
+.empty-state {
+  text-align: center;
+  color: var(--store-muted);
+  padding: 30px;
+}
+
+@media (max-width: 650px) {
+  .summary-card,
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .order-item,
+  .total-row {
+    align-items: flex-start;
+  }
+}

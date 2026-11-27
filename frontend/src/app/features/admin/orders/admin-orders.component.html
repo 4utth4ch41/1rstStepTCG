@@ -1,0 +1,222 @@
+
+<section class="orders-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">ORDER MANAGEMENT</span>
+      <h2>จัดการคำสั่งซื้อ</h2>
+      <p class="muted">
+        ตรวจสอบรายการคำสั่งซื้อและรายละเอียดการสั่งซื้อ
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="outline-button"
+      [disabled]="loading"
+      (click)="loadOrders(currentPage)"
+    >
+      รีเฟรช
+    </button>
+  </header>
+
+  <div class="summary-card">
+    <div>
+      <span>คำสั่งซื้อทั้งหมด</span>
+      <strong>
+        {{ page ? page.totalElements : '—' }}
+      </strong>
+      <small>รายการจากระบบ</small>
+    </div>
+    <div>
+      <span>การแสดงผล</span>
+      <strong>{{ pageSize }}</strong>
+      <small>รายการต่อหน้า</small>
+    </div>
+  </div>
+
+  @if (loading) {
+    <p class="muted" role="status">
+      กำลังโหลดคำสั่งซื้อ…
+    </p>
+  }
+
+  @if (error) {
+    <div class="notice error" role="alert">
+      {{ error }}
+      <button
+        type="button"
+        (click)="loadOrders(currentPage)"
+      >
+        ลองอีกครั้ง
+      </button>
+    </div>
+  }
+
+  @if (page && !error) {
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>รหัสคำสั่งซื้อ</th>
+            <th>วันที่สั่งซื้อ</th>
+            <th>จำนวนสินค้า</th>
+            <th>ยอดรวม</th>
+            <th>สถานะ</th>
+            <th>รายละเอียด</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (order of page.content; track order.id) {
+            <tr>
+              <td><strong>#{{ order.id }}</strong></td>
+
+              <td>
+                {{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}
+              </td>
+
+              <td>{{ order.totalQuantity }} ชิ้น</td>
+
+              <td>
+                {{ order.totalPrice | number:'1.2-2' }} บาท
+              </td>
+
+              <td>
+                <span
+                  class="status-badge"
+                  [class]="statusClass(order.status)"
+                >
+                  {{ statusLabel(order.status) }}
+                </span>
+              </td>
+
+              <td>
+                <button
+                  type="button"
+                  class="detail-button"
+                  (click)="openDetail(order.id)"
+                >
+                  ดูรายละเอียด
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="empty-state">
+                ยังไม่มีคำสั่งซื้อในระบบ
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pagination">
+      <span>
+        หน้า {{ currentPage + 1 }}
+        จาก {{ page.totalPages || 1 }}
+      </span>
+
+      <div class="page-actions">
+        <button
+          type="button"
+          [disabled]="loading || currentPage === 0"
+          (click)="previousPage()"
+        >
+          ก่อนหน้า
+        </button>
+
+        <button
+          type="button"
+          [disabled]="loading ||
+            currentPage + 1 >= page.totalPages"
+          (click)="nextPage()"
+        >
+          ถัดไป
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (loadingDetail || detail || detailError) {
+    <div class="detail-panel">
+      <div class="detail-heading">
+        <h3>รายละเอียดคำสั่งซื้อ</h3>
+
+        <button
+          type="button"
+          class="outline-button"
+          (click)="closeDetail()"
+        >
+          ปิด
+        </button>
+      </div>
+
+      @if (loadingDetail) {
+        <p class="muted">กำลังโหลดรายละเอียด…</p>
+      }
+
+      @if (detailError) {
+        <p class="notice error" role="alert">
+          {{ detailError }}
+        </p>
+      }
+
+      @if (detail; as order) {
+        <div class="detail-grid">
+          <div>
+            <span class="field-label">คำสั่งซื้อ</span>
+            <strong>#{{ order.id }}</strong>
+          </div>
+
+          <div>
+            <span class="field-label">สถานะ</span>
+            <strong>{{ statusLabel(order.status) }}</strong>
+          </div>
+
+          <div>
+            <span class="field-label">ชื่อผู้รับ</span>
+            <strong>{{ order.recipient }}</strong>
+          </div>
+
+          <div>
+            <span class="field-label">เบอร์โทร</span>
+            <strong>{{ order.phone }}</strong>
+          </div>
+        </div>
+
+        <div class="address-box">
+          <span class="field-label">ที่อยู่จัดส่ง</span>
+          <p>{{ order.address }}</p>
+        </div>
+
+        <h4>รายการสินค้า</h4>
+
+        <div class="order-items">
+          @for (item of order.items; track item.id) {
+            <div class="order-item">
+              <div>
+                <strong>{{ item.name }}</strong>
+                <p class="muted">
+                  {{ item.quantity }} ×
+                  {{ item.unitPrice | number:'1.2-2' }} บาท
+                </p>
+              </div>
+
+              <strong>
+                {{ item.subtotal | number:'1.2-2' }} บาท
+              </strong>
+            </div>
+          }
+        </div>
+
+        <div class="total-row">
+          <span>ยอดรวมคำสั่งซื้อ</span>
+          <strong>
+            {{ order.totalPrice | number:'1.2-2' }} บาท
+          </strong>
+        </div>
+      }
+    </div>
+  }
+</section>

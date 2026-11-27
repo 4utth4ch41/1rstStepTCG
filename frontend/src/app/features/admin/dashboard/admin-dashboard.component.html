@@ -1,0 +1,48 @@
+
+<span class="eyebrow green">STORE OVERVIEW</span>
+
+<h1>ภาพรวมร้านของคุณ</h1>
+<p class="muted">
+  ยินดีต้อนรับสู่ระบบจัดการร้าน 1srtStepTCG
+</p>
+
+<div class="tiles">
+  <article>
+    <span>สมาชิกลูกค้า</span>
+    <h2>{{ customers }}</h2>
+    <p>จำนวนบัญชีลูกค้าในระบบ</p>
+    @if (dashboardError) {
+      <p class="notice error" role="alert">
+        {{ dashboardError }}
+      </p>
+    }
+  </article>
+
+  <article>
+    <span>สินค้าในระบบ</span>
+    <h2>{{ productCount }}</h2>
+    <p>รายการสินค้าทั้งเปิดขายและปิดขาย</p>
+    @if (productError) {
+      <p class="notice error" role="alert">
+        {{ productError }}
+      </p>
+    }
+  </article>
+
+  <article>
+    <span>คำสั่งซื้อ</span>
+    <h2>ยังไม่เปิดใช้งาน</h2>
+    <p>ส่วนแสดงสถิติคำสั่งซื้ออยู่ระหว่างพัฒนา</p>
+  </article>
+</div>
+
+<section class="dashboard-actions">
+  <h2 class="section-title">จัดการร้านค้า</h2>
+  <p class="muted">
+    ไปยังหน้าจัดการสินค้าเพื่อเพิ่มสินค้า แก้ไข และจัดการรูปภาพ
+  </p>
+
+  <a routerLink="/admin/products" class="manage-link">
+    ไปหน้าจัดการสินค้า →
+  </a>
+</section>

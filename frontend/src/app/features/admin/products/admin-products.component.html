@@ -1,0 +1,166 @@
+<section class="products-page">
+  <header
+    class="page-header"
+  >
+    <div>
+      <span class="eyebrow">PRODUCT MANAGEMENT</span>
+      <h2>จัดการสินค้า</h2>
+      <p class="page-description">
+        เพิ่ม แก้ไข จัดการรูปภาพ และเปิดหรือปิดการขายสินค้า
+      </p>
+    </div>
+
+    <app-product-form (created)="onProductCreated($event)" />
+  </header>
+
+  <div
+    class="summary-bar"
+  >
+    <div>
+      <span>สินค้าทั้งหมด</span>
+      <strong>{{ products.length }}</strong>
+    </div>
+    <div>
+      <span>เปิดขาย</span>
+      <strong>{{ activeCount }}</strong>
+    </div>
+    <div>
+      <span>ปิดขาย</span>
+      <strong>{{ products.length - activeCount }}</strong>
+    </div>
+  </div>
+
+  @if (success) {
+    <p
+      class="notice success"
+      role="status"
+    >
+      {{ success }}
+    </p>
+  }
+
+  @if (error) {
+    <div
+      class="notice error"
+      role="alert"
+    >
+      <p>{{ error }}</p>
+      <button type="button" (click)="loadProducts()">ลองอีกครั้ง</button>
+    </div>
+  }
+
+  @if (loading) {
+    <p
+      class="loading-message"
+    >
+      กำลังโหลดสินค้า…
+    </p>
+  } @else if (!error) {
+    <div
+      class="product-grid"
+    >
+      @for (product of products; track product.id) {
+        <article
+          class="product-card"
+        >
+          <app-product-gallery
+            [images]="product.imageUrls"
+            [productName]="product.name"
+          />
+
+          <div
+            class="product-details"
+          >
+            <span class="product-id"
+              >รหัสสินค้า #{{ product.id }}</span
+            >
+
+            <h3>{{ product.name }}</h3>
+
+            <p
+              class="description"
+            >
+              {{ product.description ?? "" | slice: 0 : 300
+              }}{{ (product.description?.length ?? 0) > 300 ? "…" : "" }}
+            </p>
+
+            <div
+              class="product-meta"
+            >
+              <span>ราคา</span>
+              <strong> {{ product.price | number: "1.2-2" }} บาท </strong>
+            </div>
+
+            <div
+              class="product-meta"
+            >
+              <span>คงเหลือ</span>
+              <strong>{{ product.stock }} ชิ้น</strong>
+            </div>
+
+            <span
+              class="product-status"
+              [class.inactive]="!product.active"
+            >
+              {{ product.active ? "เปิดขาย" : "ปิดขาย" }}
+            </span>
+
+            @if (actionErrors[product.id]) {
+              <p
+                class="notice error"
+                role="alert"
+              >
+                {{ actionErrors[product.id] }}
+              </p>
+            }
+
+            <div
+              class="product-actions"
+              [attr.aria-busy]="busyProducts.has(product.id)"
+            >
+              <button
+                type="button"
+                [disabled]="busyProducts.has(product.id)"
+                (click)="management.open(product.id, 'edit')"
+              >
+                แก้ไข
+              </button>
+
+              <button
+                type="button"
+                [disabled]="busyProducts.has(product.id)"
+                (click)="management.open(product.id, 'images')"
+              >
+                จัดการรูป
+              </button>
+
+              <button
+                type="button"
+                class="status-button"
+                [disabled]="busyProducts.has(product.id)"
+                (click)="toggleStatus(product)"
+              >
+                {{
+                  busyProducts.has(product.id)
+                    ? "กำลังบันทึก…"
+                    : product.active
+                      ? "ปิดการขาย"
+                      : "เปิดการขาย"
+                }}
+              </button>
+            </div>
+          </div>
+        </article>
+      } @empty {
+        <div
+          class="empty-state"
+        >
+          <h3>ยังไม่มีสินค้าในระบบ</h3>
+          <p>เริ่มต้นด้วยการเพิ่มสินค้าใหม่ได้เลย</p>
+        </div>
+      }
+    </div>
+  }
+
+  <app-product-management #management (updated)="onProductUpdated($event)" />
+</section>
