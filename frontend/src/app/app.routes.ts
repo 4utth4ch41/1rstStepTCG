@@ -97,6 +97,14 @@ export const routes: Routes = [
             (m) => m.AdminOrdersComponent,
           ),
       },
+
+      {
+        path: "payments",
+        loadComponent: () =>
+          import("./features/admin/payments/admin-payments.component").then(
+            (m) => m.AdminPaymentsComponent,
+          ),
+      },
     ],
   },
 

@@ -1,0 +1,233 @@
+<section class="payments-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">PAYMENT MANAGEMENT</span>
+      <h2>ตรวจสอบการชำระเงิน</h2>
+      <p class="muted">ดูรายการแจ้งชำระเงินและรายละเอียดจากระบบ</p>
+    </div>
+
+    <button
+      type="button"
+      class="outline-button"
+      [disabled]="loading"
+      (click)="loadPayments(currentPage)"
+    >
+      รีเฟรชข้อมูล
+    </button>
+  </header>
+
+  <div class="summary-card">
+    <span>รายการแจ้งชำระเงินทั้งหมด</span>
+    <strong>{{ page ? page.totalElements : "—" }}</strong>
+    <small>รายการ</small>
+  </div>
+
+  @if (loading) {
+    <p class="muted" role="status">กำลังโหลดรายการชำระเงิน…</p>
+  }
+
+  @if (error) {
+    <div class="notice error" role="alert">
+      {{ error }}
+      <button
+        type="button"
+        class="outline-button"
+        (click)="loadPayments(currentPage)"
+      >
+        ลองอีกครั้ง
+      </button>
+    </div>
+  }
+
+  @if (page && !error) {
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Payment ID</th>
+            <th>Order ID</th>
+            <th>จำนวนเงิน</th>
+            <th>เวลาโอน</th>
+            <th>วันแจ้งชำระ</th>
+            <th>สถานะ</th>
+            <th>รายละเอียด</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (payment of page.content; track payment.paymentId) {
+            <tr>
+              <td>#{{ payment.paymentId }}</td>
+              <td>#{{ payment.orderId }}</td>
+
+              <td>{{ payment.amount | number: "1.2-2" }} บาท</td>
+
+              <td>
+                {{ payment.transferTime | date: "dd/MM/yyyy HH:mm" }}
+              </td>
+
+              <td>
+                {{ payment.submittedAt | date: "dd/MM/yyyy HH:mm" }}
+              </td>
+
+              <td>
+                <span class="status-badge">
+                  {{ paymentStatusLabel(payment.status) }}
+                </span>
+              </td>
+
+              <td>
+                <button
+                  type="button"
+                  class="outline-button"
+                  (click)="openDetail(payment.paymentId)"
+                >
+                  ดูรายละเอียด
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="empty-state">
+                ยังไม่มีรายการแจ้งชำระเงินในระบบ
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pagination">
+      <span> หน้า {{ currentPage + 1 }} จาก {{ page.totalPages || 1 }} </span>
+
+      <div class="page-actions">
+        <button
+          type="button"
+          class="outline-button"
+          [disabled]="loading || currentPage === 0"
+          (click)="previousPage()"
+        >
+          ก่อนหน้า
+        </button>
+
+        <button
+          type="button"
+          class="outline-button"
+          [disabled]="loading || currentPage + 1 >= page.totalPages"
+          (click)="nextPage()"
+        >
+          ถัดไป
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (loadingDetail || detail || detailError) {
+    <section class="detail-panel">
+      <div class="detail-heading">
+        <h3>รายละเอียดการชำระเงิน</h3>
+
+        <button type="button" class="outline-button" (click)="closeDetail()">
+          ปิด
+        </button>
+      </div>
+
+      @if (loadingDetail) {
+        <p class="muted">กำลังโหลดรายละเอียด…</p>
+      }
+
+      @if (detailError) {
+        <p class="notice error" role="alert">
+          {{ detailError }}
+        </p>
+      }
+
+      @if (detail; as payment) {
+        <div class="detail-grid">
+          <div>
+            <span>Payment ID</span>
+            <strong>#{{ payment.paymentId }}</strong>
+          </div>
+
+          <div>
+            <span>Order ID</span>
+            <strong>#{{ payment.orderId }}</strong>
+          </div>
+
+          <div>
+            <span>ยอดแจ้งชำระ</span>
+            <strong> {{ payment.amount | number: "1.2-2" }} บาท </strong>
+          </div>
+
+          <div>
+            <span>สถานะการชำระเงิน</span>
+            <strong>
+              {{ paymentStatusLabel(payment.status) }}
+            </strong>
+          </div>
+
+          <div>
+            <span>เวลาโอน</span>
+            <strong>
+              {{ payment.transferTime | date: "dd/MM/yyyy HH:mm" }}
+            </strong>
+          </div>
+
+          <div>
+            <span>วันที่แจ้งชำระ</span>
+            <strong>
+              {{ payment.submittedAt | date: "dd/MM/yyyy HH:mm" }}
+            </strong>
+          </div>
+
+          <div>
+            <span>สถานะคำสั่งซื้อ</span>
+            <strong>
+              {{ orderStatusLabel(payment.orderStatus) }}
+            </strong>
+          </div>
+
+          <div>
+            <span>หมดเวลาชำระเดิม</span>
+            <strong>
+              {{ payment.expiresAt | date: "dd/MM/yyyy HH:mm" }}
+            </strong>
+          </div>
+        </div>
+
+        <p class="read-only-note">
+          หน้านี้ใช้สำหรับอ่านข้อมูลเท่านั้น
+          ยังไม่รองรับการดูสลิปหรืออนุมัติการชำระเงิน
+        </p>
+
+        <section class="slip-review">
+          <h4>หลักฐานการชำระเงิน</h4>
+
+          <div class="slip-placeholder">
+            @if (slipLoading) {
+              <p>กำลังโหลดสลิป...</p>
+            } @else if (slipError) {
+              <p>{{ slipError }}</p>
+            } @else if (slipUrl) {
+              <img
+                [src]="slipUrl"
+                alt="หลักฐานการชำระเงิน"
+                class="slip-image"
+              />
+            } @else {
+              <p>ยังไม่มีภาพสลิปให้แสดง</p>
+            }
+          </div>
+
+          <div class="review-actions">
+            <button type="button" disabled>อนุมัติการชำระเงิน</button>
+
+            <button type="button" disabled>ปฏิเสธการชำระเงิน</button>
+          </div>
+
+          <p class="review-note">ปุ่มตรวจสอบการชำระเงินยังไม่เปิดใช้งาน</p>
+        </section>
+      }
+    </section>
+  }
+</section>

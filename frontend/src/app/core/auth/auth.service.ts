@@ -63,4 +63,22 @@ export class Auth {
   destination(user: Profile) {
     return user.role === "ADMIN" ? "/admin" : "/dashboard";
   }
+
+  async requestBlob(path: string): Promise<Blob> {
+    const response = await fetch("/api" + path, {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        response.status === 404
+          ? "ไม่พบหลักฐานการชำระเงิน"
+          : "ไม่สามารถโหลดสลิปได้ กรุณาลองใหม่",
+      );
+    }
+
+    return response.blob();
+  }
 }

@@ -1,0 +1,254 @@
+:host {
+  display: block;
+  color: var(--store-text);
+}
+
+.page-header,
+.detail-heading,
+.pagination,
+.page-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.page-header {
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.page-header h2 {
+  margin: 8px 0;
+  font-size: 28px;
+  color: var(--store-text);
+}
+
+.muted {
+  color: var(--store-muted);
+}
+
+.summary-card,
+.detail-panel {
+  background: var(--store-surface);
+  border: 1px solid var(--store-border);
+  border-radius: 12px;
+  padding: 22px;
+}
+
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.summary-card span,
+.summary-card small,
+.detail-grid span {
+  color: var(--store-muted);
+  font-size: 12px;
+}
+
+.summary-card strong {
+  font-size: 30px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  background: var(--store-surface);
+  border: 1px solid var(--store-border);
+  border-radius: 12px;
+}
+
+table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 15px;
+  border-bottom: 1px solid var(--store-border);
+  text-align: left;
+  font-size: 13px;
+}
+
+th {
+  background: var(--store-soft);
+  color: var(--store-muted);
+  font-size: 12px;
+}
+
+td {
+  color: var(--store-text);
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--store-soft);
+  color: var(--store-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.outline-button {
+  padding: 10px 13px;
+  background: var(--store-surface);
+  color: var(--store-text);
+  border: 1px solid var(--store-border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.outline-button:hover:not(:disabled) {
+  background: var(--store-soft);
+  border-color: var(--store-accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pagination {
+  margin-top: 20px;
+  flex-wrap: wrap;
+  color: var(--store-muted);
+  font-size: 13px;
+}
+
+.detail-panel {
+  margin-top: 28px;
+}
+
+.detail-heading {
+  margin-bottom: 24px;
+}
+
+.detail-heading h3 {
+  margin: 0;
+  color: var(--store-text);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.detail-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-grid strong {
+  color: var(--store-text);
+}
+
+.read-only-note {
+  margin: 24px 0 0;
+  padding: 14px;
+  border-radius: 9px;
+  background: var(--store-soft);
+  color: var(--store-muted);
+  font-size: 13px;
+}
+
+.notice {
+  margin: 16px 0;
+  padding: 14px;
+  border-radius: 8px;
+}
+
+.notice.error {
+  color: var(--store-accent);
+  background: var(--store-soft);
+  border: 1px solid var(--store-accent);
+}
+
+.empty-state {
+  text-align: center;
+  color: var(--store-muted);
+  padding: 30px;
+}
+
+@media (max-width: 650px) {
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+.slip-review {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--store-border);
+}
+
+.slip-review h4 {
+  margin: 0 0 16px;
+}
+
+.slip-placeholder {
+  padding: 36px 20px;
+  text-align: center;
+  background: var(--store-soft);
+  border: 1px dashed var(--store-border);
+  border-radius: 12px;
+}
+
+.slip-placeholder p {
+  margin: 0 0 8px;
+}
+
+.slip-placeholder small,
+.review-note {
+  color: var(--store-muted);
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.review-actions button {
+  padding: 12px 16px;
+  border: 1px solid var(--store-border);
+  border-radius: 8px;
+  background: var(--store-soft);
+  color: var(--store-muted);
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.review-note {
+  font-size: 12px;
+}
+
+.slip-image {
+  display: block;
+  max-width: 100%;
+  max-height: 500px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin: 0 auto;
+  border-radius: 8px;
+}
