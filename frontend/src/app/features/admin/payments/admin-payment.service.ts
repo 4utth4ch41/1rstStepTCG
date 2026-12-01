@@ -1,7 +1,11 @@
 import { Injectable, inject } from "@angular/core";
 import { Auth } from "../../../core/auth/auth.service";
 
-import type { AdminPayment, AdminPaymentPage } from "./admin-payment.model";
+import type {
+  AdminPayment,
+  AdminPaymentPage,
+  AdminPaymentReviewResponse,
+} from "./admin-payment.model";
 
 @Injectable({ providedIn: "root" })
 export class AdminPaymentService {
@@ -19,5 +23,24 @@ export class AdminPaymentService {
 
   getPaymentSlip(id: number): Promise<Blob> {
     return this.auth.requestBlob(`/admin/payments/${id}/slip`);
+  }
+
+  approvePayment(id: number): Promise<AdminPaymentReviewResponse> {
+    return this.auth.mutate<AdminPaymentReviewResponse>(
+      "PATCH",
+      `/admin/payments/${id}/approve`,
+    );
+  }
+
+  rejectPayment(
+    id: number,
+    reason: string,
+  ): Promise<AdminPaymentReviewResponse> {
+    return this.auth.mutate<AdminPaymentReviewResponse>(
+      "PATCH",
+      `/admin/payments/${id}/reject`,
+      JSON.stringify({ reason }),
+      "application/json",
+    );
   }
 }

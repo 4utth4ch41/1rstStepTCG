@@ -80,6 +80,7 @@
                 <button
                   type="button"
                   class="outline-button"
+                  [disabled]="reviewLoading"
                   (click)="openDetail(payment.paymentId)"
                 >
                   ดูรายละเอียด
@@ -122,18 +123,27 @@
     </div>
   }
 
-  @if (loadingDetail || detail || detailError) {
-    <section class="detail-panel">
+  @if (modalOpen) {
+    <dialog #paymentDialog class="detail-panel payment-modal" role="dialog"
+      aria-modal="true" aria-labelledby="payment-detail-title" tabindex="-1"
+      [attr.aria-busy]="loadingDetail || reviewLoading"
+      (cancel)="onDialogCancel($event)" (click)="onDialogClick($event)">
       <div class="detail-heading">
-        <h3>รายละเอียดการชำระเงิน</h3>
+        <h3 id="payment-detail-title">รายละเอียดการชำระเงิน</h3>
 
-        <button type="button" class="outline-button" (click)="closeDetail()">
-          ปิด
+        <button
+          type="button"
+          class="outline-button modal-close"
+          aria-label="ปิดรายละเอียดการชำระเงิน"
+          [disabled]="reviewLoading"
+          (click)="closeDetail()"
+        >
+          <span aria-hidden="true">×</span>
         </button>
       </div>
 
       @if (loadingDetail) {
-        <p class="muted">กำลังโหลดรายละเอียด…</p>
+        <p class="muted" role="status">กำลังโหลดรายละเอียด…</p>
       }
 
       @if (detailError) {
@@ -195,11 +205,6 @@
           </div>
         </div>
 
-        <p class="read-only-note">
-          หน้านี้ใช้สำหรับอ่านข้อมูลเท่านั้น
-          ยังไม่รองรับการดูสลิปหรืออนุมัติการชำระเงิน
-        </p>
-
         <section class="slip-review">
           <h4>หลักฐานการชำระเงิน</h4>
 
@@ -219,15 +224,47 @@
             }
           </div>
 
-          <div class="review-actions">
-            <button type="button" disabled>อนุมัติการชำระเงิน</button>
+          @if (payment.status === "PENDING_REVIEW") {
+            <div class="review-actions">
+              <button
+                type="button"
+                [disabled]="
+                  reviewLoading || loadingDetail || slipLoading || !slipUrl
+                "
+                (click)="approvePayment()"
+              >
+                {{ reviewLoading ? "กำลังดำเนินการ..." : "อนุมัติการชำระเงิน" }}
+              </button>
 
-            <button type="button" disabled>ปฏิเสธการชำระเงิน</button>
-          </div>
+              <button
+                type="button"
+                [disabled]="
+                  reviewLoading || loadingDetail || slipLoading || !slipUrl
+                "
+                (click)="rejectPayment()"
+              >
+                {{ reviewLoading ? "กำลังดำเนินการ..." : "ปฏิเสธการชำระเงิน" }}
+              </button>
+            </div>
+          } @else {
+            <p class="review-note">
+              รายการนี้ได้รับการตรวจสอบแล้ว ไม่สามารถตรวจซ้ำได้
+            </p>
+          }
 
-          <p class="review-note">ปุ่มตรวจสอบการชำระเงินยังไม่เปิดใช้งาน</p>
+          @if (reviewError) {
+            <p class="notice error" role="alert">
+              {{ reviewError }}
+            </p>
+          }
+
+          @if (reviewSuccess) {
+            <p class="notice success" role="status">
+              {{ reviewSuccess }}
+            </p>
+          }
         </section>
       }
-    </section>
+    </dialog>
   }
 </section>

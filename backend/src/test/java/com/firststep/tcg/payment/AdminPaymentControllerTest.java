@@ -37,7 +37,7 @@ class AdminPaymentControllerTest {
 
     @BeforeEach void setup() {
         repository = mock(PaymentRepository.class);
-        mvc = MockMvcBuilders.standaloneSetup(new AdminPaymentController(new AdminPaymentService(repository)))
+        mvc = MockMvcBuilders.standaloneSetup(new AdminPaymentController(new AdminPaymentService(repository, mock(PrivateSlipStorage.class)), mock(AdminPaymentReviewService.class)))
                 .setControllerAdvice(new ApiErrors()).build();
     }
 

@@ -1,4 +1,3 @@
-
 export interface AdminPayment {
   paymentId: number;
   orderId: number;
@@ -16,4 +15,14 @@ export interface AdminPaymentPage {
   totalPages: number;
   number: number;
   size: number;
+}
+
+export interface AdminPaymentReviewResponse {
+  paymentId: number;
+  orderId: number;
+  status: "APPROVED" | "REJECTED";
+  orderStatus: "PAID" | "PAYMENT_REJECTED";
+  reviewedAt: string;
+  reviewedByAccountId: number;
+  rejectionReason: string | null;
 }

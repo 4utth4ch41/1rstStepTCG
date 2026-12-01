@@ -41,6 +41,7 @@ public class SecurityConfig {
                                 "/api/products/*",
                                 "/api/product-images/**"
                         ).permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/orders/*/payments").hasRole("CUSTOMER")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/customer/**").hasRole("CUSTOMER").anyRequest().authenticated())
                 .formLogin(f -> f.loginProcessingUrl("/api/auth/login").usernameParameter("email")

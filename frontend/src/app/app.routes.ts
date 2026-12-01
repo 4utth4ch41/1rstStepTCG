@@ -37,6 +37,16 @@ export const routes: Routes = [
       },
 
       {
+        path: "my-orders",
+        canActivate: [authGuard],
+        data: { role: "CUSTOMER" },
+        loadComponent: () =>
+          import("./features/customer/orders/customer-orders.component").then(
+            (m) => m.CustomerOrdersComponent,
+          ),
+      },
+
+      {
         path: "dashboard",
         canActivate: [authGuard],
         data: { role: "CUSTOMER" },
@@ -105,6 +115,15 @@ export const routes: Routes = [
             (m) => m.AdminPaymentsComponent,
           ),
       },
+
+      {
+        path: "cart",
+        canActivate: [authGuard],
+        data: { role: "CUSTOMER" },
+        loadComponent: () =>
+          import("./features/cart/cart/cart").then((m) => m.Cart),
+      },
+      
     ],
   },
 

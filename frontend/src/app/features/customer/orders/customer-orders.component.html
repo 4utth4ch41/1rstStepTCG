@@ -1,0 +1,120 @@
+
+<section class="my-orders">
+  <header>
+    <h1>คำสั่งซื้อของฉัน</h1>
+    <p>ตรวจสอบคำสั่งซื้อและสถานะการชำระเงิน</p>
+  </header>
+
+  @if (loading) {
+    <p role="status">กำลังโหลดคำสั่งซื้อ...</p>
+  }
+
+  @if (error) {
+    <div role="alert">
+      <p>{{ error }}</p>
+      <button type="button" (click)="loadOrders(currentPage)">
+        ลองอีกครั้ง
+      </button>
+    </div>
+  }
+
+  @if (orders && !loading && !error) {
+    @for (order of orders.content; track order.id) {
+      <article class="order-card">
+        <h2>คำสั่งซื้อ #{{ order.id }}</h2>
+        <button type="button" class="guest-button" [disabled]="submitting" (click)="openDetail(order.id)">ดูรายละเอียด / แจ้งชำระเงิน</button>
+
+        <p>สถานะ: {{ statusLabel(order.status) }}</p>
+
+        <p>
+          ยอดรวม:
+          {{ order.totalPrice | number: "1.2-2" }} บาท
+        </p>
+
+        <p>จำนวนสินค้า: {{ order.totalQuantity }} ชิ้น</p>
+
+        <p>
+          วันที่สั่งซื้อ:
+          {{ order.createdAt | date: "dd/MM/yyyy HH:mm" }}
+        </p>
+
+        @if (order.expiresAt) {
+          <p>
+            กำหนดชำระเงิน:
+            {{ order.expiresAt | date: "dd/MM/yyyy HH:mm" }}
+          </p>
+        }
+      </article>
+    } @empty {
+      <p>คุณยังไม่มีคำสั่งซื้อ</p>
+    }
+
+    <nav class="pagination" aria-label="หน้ารายการคำสั่งซื้อ">
+      <button
+        type="button"
+        [disabled]="loading || currentPage === 0"
+        (click)="previousPage()"
+      >
+        ก่อนหน้า
+      </button>
+
+      <span>
+        หน้า {{ currentPage + 1 }}
+        จาก {{ orders.totalPages || 1 }}
+      </span>
+
+      <button
+        type="button"
+        [disabled]="loading || currentPage + 1 >= orders.totalPages"
+        (click)="nextPage()"
+      >
+        ถัดไป
+      </button>
+    </nav>
+  }
+  @if (detailLoading || detail || detailError) {
+    <section class="order-detail" aria-labelledby="order-detail-title" [attr.aria-busy]="detailLoading || submitting">
+      <div class="detail-heading"><h2 id="order-detail-title">รายละเอียดคำสั่งซื้อ{{ detail ? ' #' + detail.id : '' }}</h2>
+        <button type="button" class="guest-button" [disabled]="submitting" (click)="closeDetail()">ปิดรายละเอียด</button></div>
+      @if (detailLoading) { <p role="status">กำลังโหลดรายละเอียด...</p> }
+      @if (detailError) { <p class="notice error" role="alert">{{ detailError }}</p> }
+      @if (detail; as order) {
+        <p>สถานะ: <strong>{{ statusLabel(order.status) }}</strong></p>
+        <p>ผู้รับ: {{ order.recipient }} · {{ order.phone }}</p>
+        <p class="address">ที่อยู่: {{ order.address }}</p>
+        <p>กำหนดชำระเงิน: {{ order.expiresAt | date:'dd/MM/yyyy HH:mm:ss' }}</p>
+        <div class="items">
+          @for (item of order.items; track item.id) {
+            <article><strong>{{ item.name }}</strong><p>{{ item.quantity }} ชิ้น × {{ item.unitPrice | number:'1.2-2' }} บาท</p>
+              <p>รวม {{ item.subtotal | number:'1.2-2' }} บาท</p></article>
+          }
+        </div>
+        <h3>ยอดรวม {{ order.totalPrice | number:'1.2-2' }} บาท</h3>
+        @if (paymentSuccess) { <p class="notice success" role="status">{{ paymentSuccess }}</p> }
+        @if (paymentError) { <p class="notice error" role="alert">{{ paymentError }}</p> }
+        @if (canSubmit) {
+          <form #paymentForm="ngForm" (ngSubmit)="submitPayment()">
+            <h3>{{ order.status === 'PAYMENT_REJECTED' ? 'ส่งหลักฐานการชำระเงินใหม่' : 'แจ้งชำระเงิน' }}</h3>
+            <fieldset [disabled]="submitting || detailLoading">
+              <label for="payment-amount">จำนวนเงินที่โอน (บาท)</label>
+              <input id="payment-amount" name="amount" type="text" inputmode="decimal" required [(ngModel)]="amount" />
+              <p class="muted">ต้องตรงกับยอดคำสั่งซื้อ {{ order.totalPrice | number:'1.2-2' }} บาท</p>
+              <label for="payment-time">วันและเวลาโอน (ตามเวลาท้องถิ่นของคุณ)</label>
+              <input id="payment-time" name="transferTime" type="datetime-local" step="1" required [(ngModel)]="transferTime" />
+              <label for="payment-slip">รูปสลิป JPEG/PNG ไม่เกิน 5 MB</label>
+              @for (version of [fileVersion]; track version) {
+                <input id="payment-slip" type="file" accept="image/jpeg,image/png" (change)="selectSlip($event)" />
+              }
+              @if (slip) { <p>{{ slip.name }}</p> }
+              @if (slipPreview) { <img class="slip-preview" [src]="slipPreview" alt="ตัวอย่างสลิปที่เลือก ยังไม่ได้ส่ง" /> }
+              <button class="primary" type="submit" [disabled]="paymentForm.invalid || !slip || submitting || detailLoading">{{ submitting ? 'กำลังส่งหลักฐาน...' : 'ส่งหลักฐานการชำระเงิน' }}</button>
+            </fieldset>
+          </form>
+        } @else {
+          <p class="muted" role="status">{{ order.status === 'PAYMENT_REVIEW' ? 'ส่งหลักฐานแล้ว กรุณารอผู้ดูแลตรวจสอบ' : 'คำสั่งซื้อนี้ไม่อยู่ในสถานะหรือช่วงเวลาที่ส่งหลักฐานได้' }}</p>
+        }
+        <button type="button" class="guest-button" [disabled]="submitting || detailLoading" (click)="openDetail(order.id)">โหลดรายละเอียดล่าสุด</button>
+      }
+    </section>
+  }
+</section>

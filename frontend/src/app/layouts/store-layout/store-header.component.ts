@@ -33,6 +33,9 @@ import { SearchBarComponent } from '../../shared/search-bar/search-bar.component
       <nav aria-label="เมนูหลักหน้าร้าน">
         <a routerLink="/shop" routerLinkActive="selected">หน้าร้าน</a>
         <a routerLink="/shop" fragment="catalog">สินค้าทั้งหมด</a>
+        @if (auth.user()?.role === 'CUSTOMER') {
+          <a routerLink="/my-orders" routerLinkActive="selected">คำสั่งซื้อของฉัน</a>
+        }
         @if (auth.user(); as user) {
           <a [routerLink]="auth.destination(user)" routerLinkActive="selected">{{ user.role === 'ADMIN' ? 'จัดการร้าน' : 'บัญชีของฉัน' }}</a>
         }

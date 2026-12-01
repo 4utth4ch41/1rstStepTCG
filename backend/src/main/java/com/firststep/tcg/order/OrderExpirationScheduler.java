@@ -22,10 +22,15 @@ public class OrderExpirationScheduler {
     @Scheduled(fixedDelayString = "${app.orders.expiration-delay-ms:15000}")
     public void expireOverdue() {
         // Each order uses an independent proxied transaction. One failure does not roll back the batch.
-        for (Long id : orders.findDueIds(OrderStatus.PENDING_PAYMENT, clock.instant(), PageRequest.of(0, 100))) {
-            try { lifecycle.expire(id); }
-            catch (RuntimeException ex) {
-                LoggerFactory.getLogger(getClass()).error("Order expiration failed for order {}; transaction rolled back", id, ex);
+        var now = clock.instant();
+        for (OrderStatus status : new OrderStatus[]{OrderStatus.PENDING_PAYMENT, OrderStatus.PAYMENT_REJECTED}) {
+            for (Long id : orders.findDueIds(status, now, PageRequest.of(0, 100))) {
+                // Candidates can change status after selection. expire() locks the
+                // owner -> order -> products and rechecks the current state.
+                try { lifecycle.expire(id); }
+                catch (RuntimeException ex) {
+                    LoggerFactory.getLogger(getClass()).error("Order expiration failed for order {}; transaction rolled back", id, ex);
+                }
             }
         }
     }

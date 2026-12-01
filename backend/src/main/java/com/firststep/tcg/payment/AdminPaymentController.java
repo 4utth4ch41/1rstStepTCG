@@ -1,5 +1,8 @@
 package com.firststep.tcg.payment;
 
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -18,8 +21,11 @@ public class AdminPaymentController {
 
     private final AdminPaymentService payments;
 
-    public AdminPaymentController(AdminPaymentService payments) {
+    private final AdminPaymentReviewService reviews;
+
+    public AdminPaymentController(AdminPaymentService payments, AdminPaymentReviewService reviews) {
         this.payments = payments;
+        this.reviews = reviews;
     }
 
     @GetMapping
@@ -54,6 +60,19 @@ public class AdminPaymentController {
                 .contentType(type)
                 .header("X-Content-Type-Options", "nosniff")
                 .body(result.bytes());
+    }
+
+    @PatchMapping("/{id}/approve")
+    public AdminPaymentReviewResponse approve(Authentication auth, @PathVariable Long id) {
+        requireAdmin(auth);
+        return reviews.approve(auth.getName(), id);
+    }
+
+    @PatchMapping("/{id}/reject")
+    public AdminPaymentReviewResponse reject(Authentication auth, @PathVariable Long id,
+            @Valid @RequestBody RejectPaymentRequest request) {
+        requireAdmin(auth);
+        return reviews.reject(auth.getName(), id, request.reason());
     }
 
     private void requireAdmin(Authentication auth) {

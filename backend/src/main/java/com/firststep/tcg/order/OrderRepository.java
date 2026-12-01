@@ -13,6 +13,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
+    @Query("select o.status from CustomerOrder o where o.id = :id and o.account.id = :accountId")
+    Optional<OrderStatus> findStatusByIdAndAccountId(@Param("id") Long id, @Param("accountId") Long accountId);
+
 
     @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from CustomerOrder o where o.id = :id")

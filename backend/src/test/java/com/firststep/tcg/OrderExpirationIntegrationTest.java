@@ -90,6 +90,100 @@ class OrderExpirationIntegrationTest {
     private OrderStatus orderStatus(Long id) { return orders.findById(id).orElseThrow().getStatus(); }
     private OrderExpirationScheduler scheduler() { return new OrderExpirationScheduler(orders, lifecycle, clock); }
 
+    private void rejectPayment(Long id) {
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            var order = lifecycle.lockOwned(A, id);
+            order.submitPayment(BASE.plusSeconds(1));
+            order.rejectPayment();
+        });
+    }
+
+    @Test void rejectedDeadlineAndRepeatedSchedulerRecoverExactlyOnce() {
+        Long id = checkout(); rejectPayment(id);
+        clock.set(BASE.plusSeconds(600).minusNanos(1)); scheduler().expireOverdue();
+        assertThat(orderStatus(id)).isEqualTo(OrderStatus.PAYMENT_REJECTED);
+        assertThat(stock()).isEqualTo(8);
+        clock.set(BASE.plusSeconds(600)); scheduler().expireOverdue();
+        Instant restored = orders.findById(id).orElseThrow().getStockRestoredAt();
+        scheduler().expireOverdue(); scheduler().expireOverdue();
+        assertThat(lifecycle.expire(id)).isFalse();
+        assertThat(lifecycle.cancel(A, id).status()).isEqualTo(OrderStatus.EXPIRED);
+        assertThat(stock()).isEqualTo(10);
+        assertThat(restored).isEqualTo(BASE.plusSeconds(600));
+        assertThat(orders.findById(id).orElseThrow().getStockRestoredAt()).isEqualTo(restored);
+    }
+
+    @Test void rejectedRepeatedCancellationRecoversOnlyOnce() {
+        Long id = checkout(); rejectPayment(id);
+        clock.set(BASE.plusSeconds(599));
+        assertThat(lifecycle.cancel(A, id).status()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(lifecycle.cancel(A, id).status()).isEqualTo(OrderStatus.CANCELLED);
+        clock.set(BASE.plusSeconds(700)); scheduler().expireOverdue();
+        assertThat(lifecycle.expire(id)).isFalse();
+        assertThat(stock()).isEqualTo(10);
+    }
+
+    @Test void rejectedConcurrentCancelAndExpireRestoreOnlyOnce() throws Exception {
+        Long id = checkout(); rejectPayment(id); clock.set(BASE.plusSeconds(600));
+        try (var executor = Executors.newFixedThreadPool(4)) {
+            var start = new CountDownLatch(1); var futures = new ArrayList<Future<?>>();
+            futures.add(executor.submit(() -> { start.await(); return lifecycle.cancel(A, id); }));
+            futures.add(executor.submit(() -> { start.await(); return lifecycle.expire(id); }));
+            futures.add(executor.submit(() -> { start.await(); scheduler().expireOverdue(); return null; }));
+            futures.add(executor.submit(() -> { start.await(); return lifecycle.cancel(A, id); }));
+            start.countDown(); for (var future : futures) future.get(15, TimeUnit.SECONDS);
+        }
+        assertThat(orderStatus(id)).isEqualTo(OrderStatus.EXPIRED);
+        assertThat(stock()).isEqualTo(10);
+        assertThat(orders.findById(id).orElseThrow().getStockRestoredAt()).isEqualTo(BASE.plusSeconds(600));
+    }
+
+    @Test void reviewAndPaidOrdersNeverExpireOrRecoverStock() {
+        Long id = checkout();
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> lifecycle.lockOwned(A, id).submitPayment(BASE.plusSeconds(1)));
+        clock.set(BASE.plusSeconds(700)); scheduler().expireOverdue();
+        assertThat(lifecycle.expire(id)).isFalse();
+        assertThatThrownBy(() -> lifecycle.cancel(A, id)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> lifecycle.lockOwned(A, id).approvePayment());
+        scheduler().expireOverdue(); assertThat(lifecycle.expire(id)).isFalse();
+        assertThat(lifecycle.cancel(A, id).status()).isEqualTo(OrderStatus.PAID);
+        assertThat(stock()).isEqualTo(8);
+        assertThat(orders.findById(id).orElseThrow().getStockRestoredAt()).isNull();
+    }
+
+    @Test void staleSchedulerCandidatesAreRecheckedAfterResubmissionAndApproval() {
+        Long id = checkout(); rejectPayment(id);
+        var candidates = org.mockito.Mockito.mock(OrderRepository.class);
+        org.mockito.Mockito.when(candidates.findDueIds(org.mockito.ArgumentMatchers.eq(OrderStatus.PAYMENT_REJECTED), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+            .thenAnswer(invocation -> {
+                // Resubmission wins before the worker obtains owner/order locks.
+                new TransactionTemplate(transactions).executeWithoutResult(tx -> lifecycle.lockOwned(A, id).submitPayment(BASE.plusSeconds(599)));
+                return List.of(id);
+            });
+        clock.set(BASE.plusSeconds(600));
+        new OrderExpirationScheduler(candidates, lifecycle, clock).expireOverdue();
+        assertThat(orderStatus(id)).isEqualTo(OrderStatus.PAYMENT_REVIEW);
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> lifecycle.lockOwned(A, id).approvePayment());
+        // Simulate another already-selected stale worker after approval.
+        assertThat(lifecycle.expire(id)).isFalse();
+        assertThat(stock()).isEqualTo(8);
+        assertThat(orders.findById(id).orElseThrow().getStockRestoredAt()).isNull();
+    }
+
+    @Test void rejectedRecoveryRollsBackStockAndMarkerOnFailure() {
+        Long id = checkout(); rejectPayment(id); clock.set(BASE.plusSeconds(600));
+        assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            lifecycle.expire(id);
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void beforeCommit(boolean readOnly) { throw new IllegalStateException("simulated commit failure"); }
+            });
+        })).isInstanceOf(IllegalStateException.class);
+        assertThat(orderStatus(id)).isEqualTo(OrderStatus.PAYMENT_REJECTED);
+        assertThat(stock()).isEqualTo(8);
+        assertThat(orders.findById(id).orElseThrow().getStockRestoredAt()).isNull();
+        scheduler().expireOverdue(); assertThat(stock()).isEqualTo(10);
+    }
+
     @Test void defaultTenMinuteDeadlineAndServerTimeArePersistedAndReturned() throws Exception {
         Long id = checkout();
         assertThat(orders.findById(id).orElseThrow().getExpiresAt()).isEqualTo(BASE.plusSeconds(600));

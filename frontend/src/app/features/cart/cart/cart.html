@@ -1,0 +1,72 @@
+
+<section class="cart-page">
+
+  <h1>ตะกร้าสินค้าของฉัน</h1>
+  <p>ตรวจสอบรายการสินค้าก่อนดำเนินการสั่งซื้อ</p>
+
+  @if (loading()) {
+    <p role="status">กำลังโหลดตะกร้า...</p>
+  }
+
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+
+    <button type="button" (click)="loadCart()">
+      ลองอีกครั้ง
+    </button>
+  }
+
+  @if (cart(); as data) {
+
+    @if (data.items.length === 0) {
+
+      <p>ยังไม่มีสินค้าในตะกร้า</p>
+      <a routerLink="/shop">เลือกซื้อสินค้า</a>
+
+    } @else {
+
+      @for (item of data.items; track item.id) {
+
+        <article class="cart-item">
+
+          <h2>{{ item.name }}</h2>
+
+          <p>
+            ราคาต่อชิ้น:
+            {{ item.unitPrice | number:'1.2-2' }} บาท
+          </p>
+
+          <p>จำนวน: {{ item.quantity }} ชิ้น</p>
+
+          <p>
+            ราคารวม:
+            {{ item.subtotal | number:'1.2-2' }} บาท
+          </p>
+
+          @if (!item.available) {
+            <p role="status">สินค้านี้ไม่พร้อมจำหน่าย</p>
+          }
+
+          <hr>
+
+        </article>
+
+      }
+
+      <section class="cart-summary">
+        <h2>สรุปรายการสินค้า</h2>
+
+        <p>จำนวนรวม: {{ data.totalQuantity }} ชิ้น</p>
+
+        <h3>
+          ยอดรวมสินค้าที่พร้อมขาย:
+          {{ data.totalPrice | number:'1.2-2' }} บาท
+        </h3>
+
+        <p>ยอดรวมนี้เป็นราคาโดยประมาณก่อน Checkout</p>
+      </section>
+
+    }
+  }
+
+</section>
