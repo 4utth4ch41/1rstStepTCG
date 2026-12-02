@@ -170,6 +170,7 @@ class OrderPostgresVerificationTest {
     private Long accountId;
 
     @BeforeEach void seedNewFixturesOnly() {
+        selections.clear();
         assertThat(migrated).isTrue();
         String run = UUID.randomUUID().toString();
         a = "m42-a-" + run + "@example.test"; b = "m42-b-" + run + "@example.test";
@@ -177,7 +178,12 @@ class OrderPostgresVerificationTest {
         accounts.saveAndFlush(new Account(b, "M4.2 test B", "test-only", "CUSTOMER"));
         productId = products.saveAndFlush(new Product("M4.2 test Deck", "Snapshot description", new BigDecimal("99.00"), 10)).getId();
     }
-    private CheckoutRequest request(String key) { return new CheckoutRequest("ผู้รับทดสอบ", "0812345678", "ที่อยู่ทดสอบ กรุงเทพฯ", key); }
+    private final java.util.concurrent.ConcurrentMap<String, java.util.List<Long>> selections = new java.util.concurrent.ConcurrentHashMap<>();
+    private CheckoutRequest request(String key) { return requestFor(a, key); }
+    private CheckoutRequest requestFor(String who, String key) {
+        var ids = selections.computeIfAbsent(who + ":" + key, ignored -> cart.get(who).items().stream().map(com.firststep.tcg.cart.CartItemResponse::id).toList());
+        return new CheckoutRequest("ผู้รับทดสอบ", "0812345678", "ที่อยู่ทดสอบ กรุงเทพฯ", key, ids);
+    }
 
     @Test void v4MetadataConstraintsIndexesAndHibernateValidation() {
         assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class)).containsExactly("1", "2", "3", "4");
@@ -217,7 +223,7 @@ class OrderPostgresVerificationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
         assertThat(cart.get(a).totalQuantity()).isEqualTo(1);
         assertThat(products.findById(productId).orElseThrow().getStock()).isEqualTo(8);
-        assertThatThrownBy(() -> service.checkout(a, new CheckoutRequest("Other recipient", "0812345678", "Other address", "replay")))
+        assertThatThrownBy(() -> service.checkout(a, new CheckoutRequest("Other recipient", "0812345678", "Other address", "replay", request("replay").selectedCartItemIds())))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
                 .satisfies(ex -> assertThat(((org.springframework.web.server.ResponseStatusException) ex).getStatusCode().value()).isEqualTo(409));
     }
@@ -246,7 +252,7 @@ class OrderPostgresVerificationTest {
             var futures = new ArrayList<Future<Boolean>>();
             for (String who : List.of(a, b)) futures.add(executor.submit(() -> {
                 start.await();
-                try { service.checkout(who, request("last-unit")); return true; }
+                try { service.checkout(who, requestFor(who, "last-unit")); return true; }
                 catch (org.springframework.web.server.ResponseStatusException ex) {
                     assertThat(ex.getStatusCode().value()).isEqualTo(409); return false;
                 }
@@ -282,7 +288,7 @@ class OrderPostgresVerificationTest {
         try (var executor = Executors.newFixedThreadPool(2)) {
             var start = new CountDownLatch(1);
             var first = executor.submit(() -> { start.await(); return service.checkout(a, request("sorted-a")); });
-            var other = executor.submit(() -> { start.await(); return service.checkout(b, request("sorted-b")); });
+            var other = executor.submit(() -> { start.await(); return service.checkout(b, requestFor(b, "sorted-b")); });
             start.countDown(); first.get(20, TimeUnit.SECONDS); other.get(20, TimeUnit.SECONDS);
         }
         assertThat(products.findById(productId).orElseThrow().getStock()).isZero();

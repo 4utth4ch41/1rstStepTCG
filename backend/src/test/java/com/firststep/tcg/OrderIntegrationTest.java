@@ -70,6 +70,7 @@ class OrderIntegrationTest {
     private Long productId;
 
     @BeforeEach void seed() throws Exception {
+        selections.clear();
         try (var connection = datasource.getConnection()) {
             assertThat(connection.getMetaData().getURL()).startsWith("jdbc:h2:mem:order-tests");
         }
@@ -78,10 +79,15 @@ class OrderIntegrationTest {
         accounts.saveAndFlush(new Account(B, "B", "test-only", "CUSTOMER"));
         productId = products.saveAndFlush(new Product("Deck", "Original description", new BigDecimal("99.00"), 10)).getId();
     }
-    private CheckoutRequest request(String key) { return new CheckoutRequest("ผู้รับทดสอบ", "0812345678", "ที่อยู่ทดสอบ กรุงเทพฯ", key); }
+    private final java.util.concurrent.ConcurrentMap<String, java.util.List<Long>> selections = new java.util.concurrent.ConcurrentHashMap<>();
+    private CheckoutRequest request(String key) { return requestFor(A, key); }
+    private CheckoutRequest requestFor(String who, String key) {
+        var ids = selections.computeIfAbsent(who + ":" + key, ignored -> cartService.get(who).items().stream().map(com.firststep.tcg.cart.CartItemResponse::id).toList());
+        return new CheckoutRequest("ผู้รับทดสอบ", "0812345678", "ที่อยู่ทดสอบ กรุงเทพฯ", key, ids);
+    }
     private org.springframework.test.web.servlet.ResultActions checkout(String who, String key) throws Exception {
         return mvc.perform(post("/api/customer/orders/checkout").with(user(who).roles("CUSTOMER")).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(request(key))));
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(requestFor(who, key))));
     }
 
     @Test void createsSnapshotAtCurrentPriceDeductsStockAndClearsCartAtomically() throws Exception {
@@ -115,7 +121,7 @@ class OrderIntegrationTest {
 
     @Test void reusedKeyWithDifferentShippingIs409AndKeyIsScopedToCustomer() throws Exception {
         cartService.add(A, productId, 1); service.checkout(A, request("shared-key"));
-        var changed = new CheckoutRequest("Different", "0812345678", "New address", "shared-key");
+        var changed = new CheckoutRequest("Different", "0812345678", "New address", "shared-key", request("shared-key").selectedCartItemIds());
         mvc.perform(post("/api/customer/orders/checkout").with(user(A).roles("CUSTOMER")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(changed)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.message").isNotEmpty());
@@ -127,6 +133,8 @@ class OrderIntegrationTest {
     @Test void emptyCartDoesNotConsumeKey() throws Exception {
         checkout(A, "empty-key").andExpect(status().isBadRequest());
         cartService.add(A, productId, 1);
+        // The rejected empty request consumed no key; explicitly choose the new line.
+        selections.remove(A + ":empty-key");
         checkout(A, "empty-key").andExpect(status().isCreated());
     }
 
@@ -160,7 +168,7 @@ class OrderIntegrationTest {
     @Test void paginatedListAndDetailAreOwnedAndSorted() throws Exception {
         cartService.add(A, productId, 1); Long first = service.checkout(A, request("first")).order().id();
         cartService.add(A, productId, 1); Long second = service.checkout(A, request("second")).order().id();
-        cartService.add(B, productId, 1); service.checkout(B, request("other"));
+        cartService.add(B, productId, 1); service.checkout(B, requestFor(B, "other"));
         mvc.perform(get("/api/customer/orders").param("size", "1").with(user(A).roles("CUSTOMER")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.totalPages").value(2)).andExpect(jsonPath("$.content[0].id").value(second));
@@ -219,7 +227,7 @@ class OrderIntegrationTest {
             var futures = new ArrayList<Future<Boolean>>();
             for (String who : List.of(A, B)) futures.add(executor.submit(() -> {
                 start.await();
-                try { service.checkout(who, request("last-unit")); return true; }
+                try { service.checkout(who, requestFor(who, "last-unit")); return true; }
                 catch (org.springframework.web.server.ResponseStatusException ex) {
                     assertThat(ex.getStatusCode().value()).isEqualTo(409); return false;
                 }
@@ -241,7 +249,7 @@ class OrderIntegrationTest {
         try (var executor = Executors.newFixedThreadPool(2)) {
             var start = new CountDownLatch(1);
             var first = executor.submit(() -> { start.await(); return service.checkout(A, request("sorted-a")); });
-            var other = executor.submit(() -> { start.await(); return service.checkout(B, request("sorted-b")); });
+            var other = executor.submit(() -> { start.await(); return service.checkout(B, requestFor(B, "sorted-b")); });
             start.countDown(); first.get(15, TimeUnit.SECONDS); other.get(15, TimeUnit.SECONDS);
         }
         assertThat(orders.count()).isEqualTo(2);

@@ -143,7 +143,7 @@ class PaymentPostgresWorkflowTest {
         });
         product=products.saveAndFlush(new Product("Synthetic PG "+suffix,null,new BigDecimal("99.00"),10)).getId();
         carts.add(customer,product,2);
-        order=checkout.checkout(customer,new CheckoutRequest("Synthetic","0000000000","Synthetic address","pg-"+suffix)).order().id();
+        order=checkout.checkout(customer,new CheckoutRequest("Synthetic","0000000000","Synthetic address","pg-"+suffix,carts.get(customer).items().stream().map(com.firststep.tcg.cart.CartItemResponse::id).toList())).order().id();
     }
     MockMultipartFile slip() throws Exception {
         var bytes=new ByteArrayOutputStream();ImageIO.write(new BufferedImage(2,2,BufferedImage.TYPE_INT_RGB),"png",bytes);

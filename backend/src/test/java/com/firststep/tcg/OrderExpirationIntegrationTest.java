@@ -75,6 +75,7 @@ class OrderExpirationIntegrationTest {
     @Autowired DataSource datasource;
     private Long productId;
     @BeforeEach void seed() throws Exception {
+        selections.clear();
         try (var connection = datasource.getConnection()) {
             assertThat(connection.getMetaData().getURL()).startsWith("jdbc:h2:mem:order-expiration-tests");
         }
@@ -84,7 +85,12 @@ class OrderExpirationIntegrationTest {
         accounts.saveAndFlush(new Account(B, "B", "test-only", "CUSTOMER"));
         productId = products.saveAndFlush(new Product("Expiration test", null, new BigDecimal("99.00"), 10)).getId();
     }
-    private CheckoutRequest request(String key) { return new CheckoutRequest("Test", "0812345678", "Bangkok", key); }
+    private final java.util.concurrent.ConcurrentMap<String, java.util.List<Long>> selections = new java.util.concurrent.ConcurrentHashMap<>();
+    private CheckoutRequest request(String key) { return requestFor(A, key); }
+    private CheckoutRequest requestFor(String who, String key) {
+        var ids = selections.computeIfAbsent(who + ":" + key, ignored -> cart.get(who).items().stream().map(com.firststep.tcg.cart.CartItemResponse::id).toList());
+        return new CheckoutRequest("Test", "0812345678", "Bangkok", key, ids);
+    }
     private Long checkout() { cart.add(A, productId, 2); return service.checkout(A, request("expiry-key")).order().id(); }
     private int stock() { return products.findById(productId).orElseThrow().getStock(); }
     private OrderStatus orderStatus(Long id) { return orders.findById(id).orElseThrow().getStatus(); }
@@ -273,7 +279,7 @@ class OrderExpirationIntegrationTest {
         try (var executor = Executors.newFixedThreadPool(2)) {
             var start = new CountDownLatch(1);
             var expire = executor.submit(() -> { start.await(); return lifecycle.expire(id); });
-            var buy = executor.submit(() -> { start.await(); return service.checkout(B, request("other-customer")); });
+            var buy = executor.submit(() -> { start.await(); return service.checkout(B, requestFor(B, "other-customer")); });
             start.countDown(); expire.get(15, TimeUnit.SECONDS); buy.get(15, TimeUnit.SECONDS);
         }
         assertThat(stock()).isEqualTo(2); assertThat(orderStatus(id)).isEqualTo(OrderStatus.EXPIRED);
@@ -341,7 +347,7 @@ class OrderExpirationIntegrationTest {
         try (var executor = Executors.newFixedThreadPool(2)) {
             var start = new CountDownLatch(1);
             var list = executor.submit(() -> { start.await(); return service.list(A, 0, 12); });
-            var buy = executor.submit(() -> { start.await(); return service.checkout(B, request("page-competing")); });
+            var buy = executor.submit(() -> { start.await(); return service.checkout(B, requestFor(B, "page-competing")); });
             start.countDown();
             assertThat(list.get(15, TimeUnit.SECONDS).content()).allSatisfy(order -> assertThat(order.status()).isEqualTo(OrderStatus.EXPIRED));
             assertThat(buy.get(15, TimeUnit.SECONDS).created()).isTrue();

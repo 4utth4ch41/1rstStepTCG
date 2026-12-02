@@ -100,7 +100,7 @@ class PaymentSubmissionIntegrationTest {
         accounts.saveAndFlush(new Account(B, "B", "test-only", "CUSTOMER"));
         productId = products.saveAndFlush(new Product("Payment test", null, new BigDecimal("99.00"), 10)).getId();
         cart.add(A, productId, 2);
-        orderId = orderService.checkout(A, new CheckoutRequest("Test", "0812345678", "Bangkok", "payment-key")).order().id();
+        orderId = orderService.checkout(A, new CheckoutRequest("Test", "0812345678", "Bangkok", "payment-key", cart.get(A).items().stream().map(com.firststep.tcg.cart.CartItemResponse::id).toList())).order().id();
     }
     private static Path slips() { return directory.resolve("private-slips"); }
     private long files() throws IOException { if (!Files.isDirectory(slips())) return 0; try (var files = Files.list(slips())) { return files.count(); } }

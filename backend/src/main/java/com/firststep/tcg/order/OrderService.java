@@ -49,18 +49,23 @@ public class OrderService {
     public CheckoutResult checkout(String principal, @Valid CheckoutRequest request) {
         // Matches CartService: account first. Multiple product locks always ascend by ID.
         Account account = customer(principal, true);
+        var selected = request.selectedCartItemIds();
+        if (selected == null || selected.isEmpty() || selected.stream().anyMatch(id -> id == null || id <= 0)
+                || new java.util.HashSet<>(selected).size() != selected.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "กรุณาเลือกรายการสินค้าโดยไม่ซ้ำกัน");
+        }
         String fingerprint = fingerprint(request);
         var previous = orders.findByAccountIdAndIdempotencyKey(account.getId(), request.idempotencyKey());
         if (previous.isPresent()) {
             if (!previous.get().getRequestFingerprint().equals(fingerprint)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "idempotencyKey นี้ถูกใช้กับข้อมูลจัดส่งอื่นแล้ว");
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "idempotencyKey นี้ถูกใช้กับคำขออื่นแล้ว");
             }
             return new CheckoutResult(lifecycle.detail(principal, previous.get().getId()), false);
         }
         var cart = carts.findByAccountId(account.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "ตะกร้าสินค้าว่าง"));
-        var lines = cartItems.findForCheckout(cart.getId());
-        if (lines.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ตะกร้าสินค้าว่าง");
+        var lines = cartItems.findSelectedForCheckout(cart.getId(), selected);
+        if (lines.size() != selected.size()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "รายการที่เลือกไม่อยู่ในตะกร้าของคุณ");
         var locked = new ArrayList<Product>();
         for (var line : lines) {
             Product product = products.findForUpdate(line.getProductId())
@@ -79,7 +84,9 @@ public class OrderService {
             product.deductStock(quantity);
         }
         orders.saveAndFlush(order);
-        cartItems.clear(cart.getId());
+        if (cartItems.deleteSelected(cart.getId(), selected) != selected.size()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "รายการตะกร้าเปลี่ยนแปลง กรุณาลองใหม่");
+        }
         cart.touch();
         return new CheckoutResult(OrderResponse.from(order, clock.instant()), true);
     }
@@ -116,6 +123,8 @@ public class OrderService {
         for (String part : new String[]{request.recipient().strip(), request.phone().strip(), request.address().strip()}) {
             value.append(part.length()).append(':').append(part);
         }
+        value.append("|selected:").append(request.selectedCartItemIds().size()).append(':');
+        request.selectedCartItemIds().stream().sorted().forEach(id -> value.append(id).append(','));
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.toString().getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException("SHA-256 unavailable", ex); }
